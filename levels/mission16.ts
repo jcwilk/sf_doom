@@ -121,11 +121,11 @@ export function mission16Map(): BuiltLevel {
       ],
     });
   }
-  A.rect('ne_pit_mouth', 20, 18, 22, 27, -3.4, -1.65, 'stairs_step', 'concrete_station', 'stairs', {
+  A.rect('ne_pit_mouth', 20, 18, 22, 27, -3.4, -1.0, 'stairs_step', 'platform_ceiling', 'stairs', {
     sky: false,
     layer: 'street',
     floorRot: Math.PI / 2,
-    light: 0.65,
+    light: 0.85,
     walls: [
       { edge: 0, middleTex: 'bart_entrance_wall', lowerTex: 'bart_entrance_wall', blocking: true },
       { edge: 2, middleTex: 'bart_entrance_wall', lowerTex: 'bart_entrance_wall', blocking: true },
@@ -228,27 +228,26 @@ export function mission16Map(): BuiltLevel {
     });
   }
 
-  // Covered lower flight under plaza (6 steps, x=-21 -> -15, floor -4.6 -> -7.9, concrete ceiling beams -> -3.5)
-  // East edge at x=-15 is OPEN (openSky + non-blocking) so it visually joins mezz_sw_entry seamlessly with zero wall!
+  // Covered lower flight under plaza (6 steps, x=-21 -> -15, floor -4.6 -> -7.4, continuous sloped soffit -1.45 -> -3.20)
+  // East edge at x=-15 is OPEN (openSky + non-blocking) so it visually joins mezz_sw_entry seamlessly with zero wall or ceiling jump!
   const swCoveredSteps = 6;
   const swCovW = 1.0; // 6 * 1.0 = 6m (-21..-15)
+  const swCeilSlope = { axis: 'x' as const, c0: -21, y0: -1.45, c1: -15, y1: -3.2 };
   for (let i = 0; i < swCoveredSteps; i++) {
     const x0 = -21 + i * swCovW;
     const x1 = x0 + swCovW;
-    const fl = -4.6 - i * 0.55;
-    const cl = i < 2 ? -2.0 : i < 4 ? -2.8 : -3.5;
+    const fl = -4.6 - i * 0.56;
     const isLast = i === swCoveredSteps - 1;
-    A.rect(`sw_tunnel_${i}`, x0, -33, x1, -24, fl, cl, 'stairs_step', 'platform_ceiling', 'stairs', {
+    A.rect(`sw_tunnel_${i}`, x0, -33, x1, -24, fl, -3.2, 'stairs_step', 'platform_ceiling', 'stairs', {
       sky: false,
       layer: 'street',
       floorRot: Math.PI / 2,
       light: 0.96,
+      ceilSlope: swCeilSlope,
       walls: [
         { edge: 0, middleTex: 'station_wall_tile', lowerTex: 'station_wall_tile', blocking: true },
         { edge: 2, middleTex: 'station_wall_tile', lowerTex: 'station_wall_tile', blocking: true },
-        ...(isLast
-          ? [{ edge: 1, openSky: true, blocking: false }]
-          : [{ edge: 1, upperTex: 'concrete_station' as const }]),
+        ...(isLast ? [{ edge: 1, openSky: true, blocking: false }] : []),
       ],
     });
   }
@@ -262,9 +261,9 @@ export function mission16Map(): BuiltLevel {
   // LAYER 2: 'mezz' (Y = -8.0, arched vaulted mezzanine + fare gates + stairs)
   // =========================================================================
 
-  // Arrival hall directly joining sw_tunnel_5 at x=-15 (open west edge -> zero wall, zero pop!)
-  // Wide sunlit-bright red-brick passage extending to x=+6 and opening directly north into the vaulted concourse.
-  A.rect('mezz_sw_entry', -15, -33, 6, -24, -8, -3.5, 'platform_floor', 'platform_ceiling', 'concourse', {
+  // Arrival hall directly joining sw_tunnel_5 at x=-15 (open west edge + matching -3.2 ceiling -> zero wall, zero pop!)
+  // Wide bright passage extending to x=+6 and opening directly north into the vaulted concourse.
+  A.rect('mezz_sw_entry', -15, -33, 6, -24, -8, -3.2, 'platform_floor', 'platform_ceiling', 'concourse', {
     layer: 'mezz',
     light: 0.96,
     walls: [
@@ -381,50 +380,60 @@ export function mission16Map(): BuiltLevel {
   });
 
   // Central Platform Stair Opening (z=-2..8): walkways + concrete parapets + 10 descending steps (-8 -> -13.5)
-  A.rect('mezz_walk_w', -14, -2.0, -2.5, 8.0, -8, -3.2, 'platform_floor', 'platform_ceiling', 'concourse', {
+  A.rect('mezz_walk_w', -14, -2.0, -2.5, 8.0, -8, -3.0, 'platform_floor', 'platform_ceiling', 'concourse', {
     layer: 'mezz',
     light: 0.9,
   });
-  A.rect('mezz_parapet_w', -2.5, -2.0, -1.9, 8.0, -6.8, -3.2, 'concrete_station', 'platform_ceiling', 'concourse', {
+  A.rect('mezz_parapet_w', -2.5, -2.0, -1.9, 8.0, -6.5, -3.0, 'concrete_station', 'platform_ceiling', 'concourse', {
+    layer: 'mezz',
+    light: 0.86,
+    walls: [
+      { edge: 0, lowerTex: 'concrete_station', blocking: true },
+      { edge: 1, lowerTex: 'concrete_station', upperTex: 'station_wall_tile', blocking: true },
+      { edge: 2, lowerTex: 'concrete_station', blocking: true },
+      { edge: 3, lowerTex: 'concrete_station', blocking: true },
+    ],
+  });
+  A.rect('mezz_parapet_e', 1.9, -2.0, 2.5, 8.0, -6.5, -3.0, 'concrete_station', 'platform_ceiling', 'concourse', {
     layer: 'mezz',
     light: 0.86,
     walls: [
       { edge: 0, lowerTex: 'concrete_station', blocking: true },
       { edge: 1, lowerTex: 'concrete_station', blocking: true },
       { edge: 2, lowerTex: 'concrete_station', blocking: true },
-      { edge: 3, lowerTex: 'concrete_station', blocking: true },
+      { edge: 3, lowerTex: 'concrete_station', upperTex: 'station_wall_tile', blocking: true },
     ],
   });
-  A.rect('mezz_parapet_e', 1.9, -2.0, 2.5, 8.0, -6.8, -3.2, 'concrete_station', 'platform_ceiling', 'concourse', {
-    layer: 'mezz',
-    light: 0.86,
-    walls: [
-      { edge: 0, lowerTex: 'concrete_station', blocking: true },
-      { edge: 1, lowerTex: 'concrete_station', blocking: true },
-      { edge: 2, lowerTex: 'concrete_station', blocking: true },
-      { edge: 3, lowerTex: 'concrete_station', blocking: true },
-    ],
-  });
-  A.rect('mezz_walk_e', 2.5, -2.0, 14, 8.0, -8, -3.2, 'platform_floor', 'platform_ceiling', 'concourse', {
+  A.rect('mezz_walk_e', 2.5, -2.0, 14, 8.0, -8, -3.0, 'platform_floor', 'platform_ceiling', 'concourse', {
     layer: 'mezz',
     light: 0.9,
   });
 
+  // Continuous sloped white coffered soffit (-3.0 at z=-2 -> -10.0 at z=6) with >=3.5m headroom above every tread.
+  const platCeilSlope = { axis: 'z' as const, c0: -2.0, y0: -3.0, c1: 6.0, y1: -10.0 };
   for (let i = 0; i < 10; i++) {
     const z0 = -2.0 + i * 0.8;
     const z1 = z0 + 0.8;
     const fl = -8.55 - i * 0.55; // reaches -13.50 at i=9 (z=5.2..6.0), every step <= 0.55m walkable
-    const cl = -3.4 - i * 0.62; // descends smoothly toward platform ceiling
-    A.rect(`plat_stair_${i}`, -1.9, z0, 1.9, z1, fl, cl, 'stairs_step', 'platform_ceiling', 'stairs', {
+    A.rect(`plat_stair_${i}`, -1.9, z0, 1.9, z1, fl, -10.0, 'stairs_step', 'platform_ceiling', 'stairs', {
       layer: 'mezz',
       light: 0.94,
+      ceilSlope: platCeilSlope,
+      walls: [
+        { edge: 1, lowerTex: 'concrete_station', middleTex: 'concrete_station', upperTex: 'station_wall_tile' },
+        { edge: 3, lowerTex: 'concrete_station', middleTex: 'concrete_station', upperTex: 'station_wall_tile' },
+      ],
     });
   }
   // Open bottom landing at platform elevation (-13.5, ceil -10.0) so north view opens straight onto platform with zero wall!
   A.rect('plat_stair_exit', -1.9, 6.0, 1.9, 8.0, -13.5, -10.0, 'platform_floor', 'platform_ceiling', 'platform', {
     layer: 'mezz',
     light: 0.96,
-    walls: [{ edge: 2, openSky: true, blocking: false }],
+    walls: [
+      { edge: 1, lowerTex: 'concrete_station', middleTex: 'concrete_station' },
+      { edge: 2, openSky: true, blocking: false },
+      { edge: 3, lowerTex: 'concrete_station', middleTex: 'concrete_station' },
+    ],
   });
 
   A.rect('mezz_p_north_w', -14, 8.0, -1.9, 18.0, -8, -3.0, 'platform_floor', 'platform_ceiling', 'concourse', {
@@ -629,7 +638,7 @@ export function mission16Map(): BuiltLevel {
     id: 'sw_pit_to_mezz',
     fromLayer: 'street',
     toLayer: 'mezz',
-    minX: -15.4,
+    minX: -15.05,
     maxX: -14.2,
     minZ: -33,
     maxZ: -24,
@@ -649,7 +658,7 @@ export function mission16Map(): BuiltLevel {
     toLayer: 'platform',
     minX: -1.9,
     maxX: 1.9,
-    minZ: 5.6,
+    minZ: 6.0,
     maxZ: 8.2,
   });
 

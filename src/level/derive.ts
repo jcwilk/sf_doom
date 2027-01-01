@@ -8,6 +8,7 @@ import type {
 } from './types.ts';
 import type { SurfaceId } from '../world/materials.ts';
 import { LEVEL_LAYERS, type LevelLayer } from './layers.ts';
+import { sectorCeilY } from './query.ts';
 
 const STEP_HEIGHT_MAX = 0.65;
 const MIN_HEADROOM = 1.75;
@@ -39,7 +40,7 @@ function wallTex(
     if (otherOv?.middleTex) return otherOv.middleTex;
     if (other.tag === 'stairs') return 'stairs_step';
   }
-  if (slot === 'upperTex' && other && other.ceil < sector.ceil - 0.02) {
+  if (slot === 'upperTex' && other && (other.ceil < sector.ceil - 0.02 || other.ceilSlope || sector.ceilSlope)) {
     if (otherOv?.upperTex) return otherOv.upperTex;
   }
   if (ov?.middleTex) return ov.middleTex;
@@ -87,6 +88,8 @@ function computeBlocking(
   frontOv: SectorWallOverride | undefined,
   backSec: LevelSectorDef | null,
   backOv: SectorWallOverride | undefined,
+  p1: { x: number; z: number },
+  p2: { x: number; z: number },
 ): boolean {
   if (frontOv?.blocking === true || backOv?.blocking === true) return true;
   if (frontOv?.blocking === false || backOv?.blocking === false) return false;
@@ -100,9 +103,15 @@ function computeBlocking(
     frontOv?.lowerTop ?? -Infinity,
     backOv?.lowerTop ?? -Infinity,
   );
+  const frontCeil = frontSec.sky
+    ? Infinity
+    : Math.min(sectorCeilY(frontSec, p1.x, p1.z), sectorCeilY(frontSec, p2.x, p2.z));
+  const backCeil = backSec.sky
+    ? Infinity
+    : Math.min(sectorCeilY(backSec, p1.x, p1.z), sectorCeilY(backSec, p2.x, p2.z));
   const openTop = Math.min(
-    frontSec.sky ? Infinity : frontSec.ceil,
-    backSec.sky ? Infinity : backSec.ceil,
+    frontCeil,
+    backCeil,
     frontOv?.upperBase ?? Infinity,
     backOv?.upperBase ?? Infinity,
   );
@@ -197,7 +206,7 @@ export function deriveLines(map: LevelMap, layer: LevelLayer): DerivedLine[] {
       z2: p2.z,
       front,
       back,
-      blocking: computeBlocking(frontSec, front.override, backSec, back?.override),
+      blocking: computeBlocking(frontSec, front.override, backSec, back?.override, p1, p2),
       length: Math.hypot(p2.x - p1.x, p2.z - p1.z),
     });
   }

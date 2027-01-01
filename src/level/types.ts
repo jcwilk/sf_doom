@@ -49,12 +49,25 @@ export interface SectorWallOverride {
   openSky?: boolean;
 }
 
+export interface SectorCeilSlope {
+  /** Axis along which the ceiling slopes ('x' or 'z'). */
+  axis: 'x' | 'z';
+  /** Coordinate along `axis` where ceiling height is `y0`. */
+  c0: number;
+  y0: number;
+  /** Coordinate along `axis` where ceiling height is `y1`. */
+  c1: number;
+  y1: number;
+}
+
 export interface LevelSectorDef {
   id: string;
   /** Closed polygon, counter-clockwise in XZ */
   vertexIndices: number[];
   floor: number;
   ceil: number;
+  /** Optional linear sloped ceiling (soffit). Overrides flat `ceil` across the sector. */
+  ceilSlope?: SectorCeilSlope;
   sky?: boolean;
   floorTex: SurfaceId;
   ceilTex: SurfaceId;

@@ -5,6 +5,7 @@ import type {
   LevelSectorDef,
   LevelThing,
   LevelVertex,
+  SectorCeilSlope,
   SectorWallOverride,
 } from './types.ts';
 import type { SurfaceId } from '../world/materials.ts';
@@ -17,6 +18,7 @@ export interface SectorOpts {
   walls?: SectorWallOverride[];
   layer?: LevelLayer;
   floorRot?: number;
+  ceilSlope?: SectorCeilSlope;
 }
 
 export class LevelAuthor {
@@ -73,6 +75,7 @@ export class LevelAuthor {
       vertexIndices: ordered,
       floor,
       ceil,
+      ceilSlope: opts?.ceilSlope,
       sky: opts?.sky,
       floorTex,
       ceilTex,

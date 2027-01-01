@@ -1,6 +1,16 @@
 import type { Aabb } from '../world/collision.ts';
-import type { BuiltLevel, LevelPortal } from './types.ts';
+import type { BuiltLevel, LevelPortal, LevelSectorDef } from './types.ts';
 import { LEVEL_LAYERS, type LevelLayer } from './layers.ts';
+
+export function sectorCeilY(sec: LevelSectorDef, x: number, z: number): number {
+  const sl = sec.ceilSlope;
+  if (!sl) return sec.ceil;
+  const span = sl.c1 - sl.c0;
+  if (Math.abs(span) < 1e-6) return sl.y0;
+  const coord = sl.axis === 'x' ? x : z;
+  const t = (coord - sl.c0) / span;
+  return sl.y0 + (sl.y1 - sl.y0) * t;
+}
 
 function pointInPoly(px: number, pz: number, verts: number[], vertices: { x: number; z: number }[]) {
   let inside = false;
@@ -53,6 +63,24 @@ export function sampleFloorY(
     best = Math.max(best, s.floor);
   }
   return best > -Infinity ? best : 0;
+}
+
+/** World ceiling height (meters) at (px, pz) in the active layer. Returns Infinity for open-sky sectors. */
+export function sampleCeilY(
+  level: BuiltLevel,
+  px: number,
+  pz: number,
+  layer?: LevelLayer,
+): number {
+  const hits = sectorsAtPoint(level, px, pz, layer);
+  if (!hits.length) return Infinity;
+  let lowest = Infinity;
+  for (const si of hits) {
+    const s = level.map.sectors[si]!;
+    if (s.tag === 'void' || s.sky) continue;
+    lowest = Math.min(lowest, sectorCeilY(s, px, pz));
+  }
+  return lowest;
 }
 
 export function findPortalTransition(

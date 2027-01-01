@@ -129,21 +129,31 @@ function isMeshVisible(
     ) {
       return true;
     }
-    // Seamless mezz -> platform stair transition: show north platform deck & train ahead while descending central stairs.
+    // Seamless mezz -> platform stair transition: show platform deck, edges, walls & train from top of stairs,
+    // excluding only the visual south-ascending stair core (x=-1.8..1.8, z=-2..5) that shares the stairwell footprint.
     if (
       meshLayer === 'platform' &&
-      state.pz > -2.5 &&
-      Math.abs(state.px) < 3.0 &&
-      (meta?.minZ ?? -99) >= 4.5
+      state.pz > -6.5 &&
+      Math.abs(state.px) < 4.5
     ) {
-      return true;
+      const isSouthStairCore =
+        (meta?.minZ ?? -99) >= -2.05 &&
+        (meta?.maxZ ?? 99) <= 5.05 &&
+        (meta?.minX ?? -99) >= -1.85 &&
+        (meta?.maxX ?? 99) <= 1.85;
+      if (!isSouthStairCore) return true;
     }
     return false;
   }
   return meshLayer === state.layer;
 }
 
-function isPropVisible(propLayer: LevelLayer, state: GameState, inCar: boolean): boolean {
+function isPropVisible(
+  propLayer: LevelLayer,
+  propZ: number,
+  state: GameState,
+  inCar: boolean,
+): boolean {
   if (inCar || state.layer === 'train') return propLayer === 'train';
   if (propLayer === state.layer) return true;
   if (
@@ -153,6 +163,15 @@ function isPropVisible(propLayer: LevelLayer, state: GameState, inCar: boolean):
     state.px <= -10 &&
     state.pz >= -35 &&
     state.pz <= -22
+  ) {
+    return true;
+  }
+  if (
+    state.layer === 'mezz' &&
+    propLayer === 'platform' &&
+    state.pz > -6.5 &&
+    Math.abs(state.px) < 4.5 &&
+    propZ >= 5.0
   ) {
     return true;
   }
@@ -273,7 +292,7 @@ export function createGameScene(canvas: HTMLCanvasElement): GameScene {
     });
 
     world.propBillboards.forEach((p) => {
-      const visible = !testbox && isPropVisible(p.layer, state, inCar);
+      const visible = !testbox && isPropVisible(p.layer, p.z, state, inCar);
       p.mesh.isVisible = visible;
       if (!visible) return;
       const m = p.mesh.material as StandardMaterial;

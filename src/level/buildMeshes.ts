@@ -4,6 +4,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import earcut from 'earcut';
 import type { BuiltLevel, DerivedLine, DerivedSide, LevelSectorDef } from './types.ts';
 import { LEVEL_LAYERS, type LevelLayer } from './layers.ts';
+import { sectorCeilY } from './query.ts';
 import {
   isAlphaSurface,
   surfaceMaterial,
@@ -77,30 +78,43 @@ function computeWallUVs(
   tex: string,
   uStart: number,
   segLen: number,
-  y0: number,
-  y1: number,
+  y0L: number,
+  y0R: number,
+  y1L: number,
+  y1R: number,
   peg: PegMode,
   uOff: number,
   vOff: number,
-): { u0: number; u1: number; v0: number; v1: number } {
+): { u0: number; u1: number; v0L: number; v0R: number; v1L: number; v1R: number } {
   if (peg === 'fit') {
-    return { u0: uOff, u1: 1 + uOff, v0: vOff, v1: 1 + vOff };
+    return { u0: uOff, u1: 1 + uOff, v0L: vOff, v0R: vOff, v1L: 1 + vOff, v1R: 1 + vOff };
   }
   const wM = surfaceWorldWidth(tex);
   const hM = surfaceWorldHeight(tex);
-  const h = y1 - y0;
   const u0 = uStart / wM + uOff;
   const u1 = (uStart + segLen) / wM + uOff;
   if (peg === 'upper') {
-    // Doom upper-wall pegging: anchor top of texture (v=1) at ceiling y1, extending downward.
-    const v1 = 1 + vOff;
-    const v0 = 1 - h / hM + vOff;
-    return { u0, u1, v0, v1 };
+    // Doom upper-wall pegging: anchor top of texture (v=1) at ceiling, extending downward.
+    const yRef = Math.max(y1L, y1R);
+    return {
+      u0,
+      u1,
+      v0L: 1 - (yRef - y0L) / hM + vOff,
+      v0R: 1 - (yRef - y0R) / hM + vOff,
+      v1L: 1 - (yRef - y1L) / hM + vOff,
+      v1R: 1 - (yRef - y1R) / hM + vOff,
+    };
   }
-  // Lower and middle walls: anchor bottom of texture (v=0) at floor y0, extending upward.
-  const v0 = vOff;
-  const v1 = h / hM + vOff;
-  return { u0, u1, v0, v1 };
+  // Lower and middle walls: anchor bottom of texture (v=0) at floor, extending upward.
+  const yRef = Math.min(y0L, y0R);
+  return {
+    u0,
+    u1,
+    v0L: (y0L - yRef) / hM + vOff,
+    v0R: (y0R - yRef) / hM + vOff,
+    v1L: (y1L - yRef) / hM + vOff,
+    v1R: (y1R - yRef) / hM + vOff,
+  };
 }
 
 /**
@@ -116,13 +130,17 @@ function addWallQuad(
   name: string,
   side: DerivedSide,
   sec: LevelSectorDef,
-  y0: number,
-  y1: number,
+  y0L: number,
+  y0R: number,
+  y1L: number,
+  y1R: number,
   tex: string,
   peg: PegMode,
   doubleSided = false,
 ) {
-  if (y1 - y0 < 0.02) return;
+  const topL = Math.max(y0L, y1L);
+  const topR = Math.max(y0R, y1R);
+  if (Math.max(topL - y0L, topR - y0R) < 0.02) return;
   const dx = side.x2 - side.x1;
   const dz = side.z2 - side.z1;
   const len = Math.hypot(dx, dz);
@@ -137,22 +155,24 @@ function addWallQuad(
   const rx = side.x1;
   const rz = side.z1;
 
-  const { u0, u1, v0, v1 } = computeWallUVs(
+  const { u0, u1, v0L, v0R, v1L, v1R } = computeWallUVs(
     tex,
     side.uStart,
     len,
-    y0,
-    y1,
+    y0L,
+    y0R,
+    topL,
+    topR,
     peg,
     side.uOff,
     side.vOff,
   );
 
   const positions = [
-    lx, y0, lz, // 0: BL
-    rx, y0, rz, // 1: BR
-    rx, y1, rz, // 2: TR
-    lx, y1, lz, // 3: TL
+    lx, y0L, lz, // 0: BL
+    rx, y0R, rz, // 1: BR
+    rx, topR, rz, // 2: TR
+    lx, topL, lz, // 3: TL
   ];
   const normals = [
     nx, 0, nz,
@@ -161,10 +181,10 @@ function addWallQuad(
     nx, 0, nz,
   ];
   const uvs = [
-    u0, v0,
-    u1, v0,
-    u1, v1,
-    u0, v1,
+    u0, v0L,
+    u1, v0R,
+    u1, v1R,
+    u0, v1L,
   ];
   const indices = [0, 1, 2, 0, 2, 3];
 
@@ -177,7 +197,7 @@ function addWallQuad(
   vd.applyToMesh(mesh);
 
   const cx = (lx + rx) * 0.5;
-  const cy = (y0 + y1) * 0.5;
+  const cy = (y0L + y0R + topL + topR) * 0.25;
   const cz = (lz + rz) * 0.5;
   const sector = attachMeta(
     mesh,
@@ -217,11 +237,32 @@ function buildHorizontalSurface(
   const cosR = rot ? Math.cos(rot) : 1;
   const sinR = rot ? Math.sin(rot) : 0;
 
+  let nx = 0;
+  let ny = surface === 'floor' ? 1 : -1;
+  let nz = 0;
+  let scaleX = 1;
+  let scaleZ = 1;
+  if (surface === 'ceil' && s.ceilSlope) {
+    const span = s.ceilSlope.c1 - s.ceilSlope.c0;
+    const slope = Math.abs(span) > 1e-6 ? (s.ceilSlope.y1 - s.ceilSlope.y0) / span : 0;
+    const hyp = Math.hypot(1, slope);
+    const inv = 1 / hyp;
+    if (s.ceilSlope.axis === 'x') {
+      nx = slope * inv;
+      ny = -inv;
+      scaleX = hyp;
+    } else {
+      nz = slope * inv;
+      ny = -inv;
+      scaleZ = hyp;
+    }
+  }
+
   const positions: number[] = [];
   const normals: number[] = [];
   const uvs: number[] = [];
-  const ny = surface === 'floor' ? 1 : -1;
   let sumX = 0;
+  let sumY = 0;
   let sumZ = 0;
   let minX = Infinity;
   let maxX = -Infinity;
@@ -230,12 +271,14 @@ function buildHorizontalSurface(
 
   for (const vi of s.vertexIndices) {
     const v = level.map.vertices[vi]!;
-    positions.push(v.x, y, v.z);
-    normals.push(0, ny, 0);
+    const vy = surface === 'ceil' ? sectorCeilY(s, v.x, v.z) : y;
+    positions.push(v.x, vy, v.z);
+    normals.push(nx, ny, nz);
     const rx = v.x * cosR - v.z * sinR;
     const rz = v.x * sinR + v.z * cosR;
-    uvs.push(rx / wM, rz / hM);
+    uvs.push((rx * scaleX) / wM, (rz * scaleZ) / hM);
     sumX += v.x;
+    sumY += vy;
     sumZ += v.z;
     if (v.x < minX) minX = v.x;
     if (v.x > maxX) maxX = v.x;
@@ -261,7 +304,7 @@ function buildHorizontalSurface(
   vd.applyToMesh(mesh);
 
   const n = s.vertexIndices.length || 1;
-  const sector = attachMeta(mesh, s, sumX / n, y, sumZ / n, minX, maxX, minZ, maxZ);
+  const sector = attachMeta(mesh, s, sumX / n, sumY / n, sumZ / n, minX, maxX, minZ, maxZ);
   mesh.material = surfaceMaterial(scene, tex, sector, `${s.id}_${surface}_mat`, {
     doubleSided: false,
     lightGroup: s.id,
@@ -283,6 +326,14 @@ function wallsOnSide(
   const ov = side.override;
   const tag = `${fSec.id}_${lineIdx}_${suffix}`;
 
+  // Viewer-left is (x2, z2), viewer-right is (x1, z1).
+  const lx = side.x2;
+  const lz = side.z2;
+  const rx = side.x1;
+  const rz = side.z1;
+  const fCeilL = sectorCeilY(fSec, lx, lz);
+  const fCeilR = sectorCeilY(fSec, rx, rz);
+
   if (!other) {
     if (ov?.openSky) return;
     addWallQuad(
@@ -292,7 +343,9 @@ function wallsOnSide(
       side,
       fSec,
       fSec.floor,
-      fSec.ceil,
+      fSec.floor,
+      fCeilL,
+      fCeilR,
       side.middleTex,
       ov?.fit ? 'fit' : 'middle',
       false,
@@ -302,6 +355,8 @@ function wallsOnSide(
 
   const bSec = level.map.sectors[other.sectorIndex]!;
   const bOv = other.override;
+  const bCeilL = sectorCeilY(bSec, lx, lz);
+  const bCeilR = sectorCeilY(bSec, rx, rz);
 
   // Lower wall facing INTO fSec:
   // Either explicit window sill (`lowerTop`) or a step/building rising on the neighbor side (`bSec.floor > fSec.floor`).
@@ -314,7 +369,9 @@ function wallsOnSide(
       side,
       fSec,
       fSec.floor,
-      ov.lowerTop,
+      fSec.floor,
+      Math.min(ov.lowerTop, fCeilL),
+      Math.min(ov.lowerTop, fCeilR),
       side.lowerTex,
       ov.fit ? 'fit' : 'lower',
       false,
@@ -328,7 +385,9 @@ function wallsOnSide(
       side,
       fSec,
       fSec.floor,
-      bSec.floor,
+      fSec.floor,
+      Math.min(bSec.floor, fCeilL),
+      Math.min(bSec.floor, fCeilR),
       side.lowerTex,
       useFit ? 'fit' : 'lower',
       false,
@@ -337,34 +396,40 @@ function wallsOnSide(
 
   // Upper wall facing INTO fSec:
   // Classic Doom sky hack: never draw upper walls between two sky sectors.
-  if (ov?.upperBase !== undefined && ov.upperBase < fSec.ceil - 0.02) {
+  if (ov?.upperBase !== undefined && Math.max(fCeilL, fCeilR) - ov.upperBase > 0.02) {
     addWallQuad(
       scene,
       lit,
       `wu_${tag}`,
       side,
       fSec,
-      ov.upperBase,
-      fSec.ceil,
+      Math.max(ov.upperBase, fSec.floor),
+      Math.max(ov.upperBase, fSec.floor),
+      fCeilL,
+      fCeilR,
       side.upperTex,
       ov.fit ? 'fit' : 'upper',
       false,
     );
   } else if (
     !ov?.openSky &&
-    bSec.ceil < fSec.ceil - 0.02 &&
+    Math.max(fCeilL - bCeilL, fCeilR - bCeilR) > 0.02 &&
     !(fSec.sky && bSec.sky) &&
-    !(fSec.sky && !bSec.sky && bSec.ceil <= fSec.floor + 0.05)
+    !(fSec.sky && !bSec.sky && Math.max(bCeilL, bCeilR) <= fSec.floor + 0.05)
   ) {
     const useFit = ov?.fit || bOv?.fit;
+    const botL = Math.min(fCeilL, Math.max(bCeilL, fSec.floor));
+    const botR = Math.min(fCeilR, Math.max(bCeilR, fSec.floor));
     addWallQuad(
       scene,
       lit,
       `wu_${tag}`,
       side,
       fSec,
-      bSec.ceil,
-      fSec.ceil,
+      botL,
+      botR,
+      fCeilL,
+      fCeilR,
       side.upperTex,
       useFit ? 'fit' : 'upper',
       false,
@@ -374,7 +439,7 @@ function wallsOnSide(
   // Explicit 2-sided portal mid-texture (railing, hanging sign, fare gate).
   if (ov?.portalTex) {
     const openBot = Math.max(fSec.floor, bSec.floor, ov.lowerTop ?? -Infinity);
-    const openTop = Math.min(fSec.ceil, bSec.ceil, ov.upperBase ?? Infinity);
+    const openTop = Math.min(fCeilL, fCeilR, bCeilL, bCeilR, ov.upperBase ?? Infinity);
     const y0 = ov.midY0 ?? openBot;
     const y1 = ov.midY1 ?? openTop;
     const usePortalFit = ov.portalFit ?? Boolean(ov.fit && !ov.upperTex);
@@ -386,6 +451,8 @@ function wallsOnSide(
         side,
         fSec,
         y0,
+        y0,
+        y1,
         y1,
         ov.portalTex,
         usePortalFit ? 'fit' : 'lower',
@@ -405,7 +472,8 @@ export function buildLevelMeshes(scene: Scene, level: BuiltLevel): LevelMeshes {
     const s = level.map.sectors[si]!;
     if (s.tag === 'void') continue;
     buildHorizontalSurface(scene, litMeshes, level, si, s.floor, 'floor');
-    if (!s.sky && s.ceil > s.floor + 0.1) {
+    const maxCeil = s.ceilSlope ? Math.max(s.ceilSlope.y0, s.ceilSlope.y1) : s.ceil;
+    if (!s.sky && maxCeil > s.floor + 0.1) {
       buildHorizontalSurface(scene, litMeshes, level, si, s.ceil, 'ceil');
     }
   }
