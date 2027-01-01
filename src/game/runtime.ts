@@ -4,6 +4,8 @@ export interface GameInput {
   moveF: number;
   moveS: number;
   turn: number;
+  /** Either Shift key held — applies RUN_SPEED_MULT to WASD movement only. */
+  run: boolean;
   interact: boolean;
   photo: boolean;
   mapToggle: boolean;

@@ -65,6 +65,7 @@ const keys = new Set<string>();
 
 window.addEventListener('keydown', (e) => {
   keys.add(e.key.toLowerCase());
+  if (e.key === 'Shift') keys.add('shift');
   if (e.key === 'ArrowLeft') keys.add('arrowleft');
   if (e.key === 'ArrowRight') keys.add('arrowright');
   if (e.key.toLowerCase() === 'e') host.rt.input.interact = true;
@@ -73,6 +74,7 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('keyup', (e) => {
   keys.delete(e.key.toLowerCase());
+  if (e.key === 'Shift') keys.delete('shift');
   if (e.key === 'ArrowLeft') keys.delete('arrowleft');
   if (e.key === 'ArrowRight') keys.delete('arrowright');
 });
@@ -87,6 +89,7 @@ function syncInput() {
   host.rt.input.moveF = clamp(keyMoveF + touchMoveF, -1, 1);
   host.rt.input.moveS = clamp(keyMoveS, -1, 1);
   host.rt.input.turn = clamp(keyTurn + touchTurn, -1, 1);
+  host.rt.input.run = keys.has('shift');
 }
 
 const inputSurface = hudCanvas;

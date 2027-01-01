@@ -13,6 +13,7 @@ import { emit, clearEvents, eventsSnapshot } from '../events/bus.ts';
 import type { AreaName, SimEvent } from '../events/catalog.ts';
 import { setEventContext } from '../events/context.ts';
 import { SimClock } from './clock.ts';
+import { RUN_SPEED_MULT } from '../config.ts';
 import { SIM_DT } from './constants.ts';
 import { insideNavVolume, primaryAreaAt } from './areas.ts';
 import { getWaypoint, shortestPath, WAYPOINTS } from './waypoints.ts';
@@ -44,6 +45,7 @@ export class SimHost {
         moveF: 0,
         moveS: 0,
         turn: 0,
+        run: false,
         interact: false,
         photo: false,
         mapToggle: false,
@@ -239,6 +241,52 @@ export class SimHost {
           dz: Number(dz.toFixed(3)),
           yaw: Number(yaw.toFixed(4)),
           reason: `expected movement >= ${minMove}m along ${axis}`,
+        }),
+      );
+    }
+  }
+
+  /** Compare walk vs run forward distance over the same tick count (run_speed scenario). */
+  assertRunSpeed(ticks: number) {
+    const start = { px: this.rt.state.px, pz: this.rt.state.pz, angle: this.rt.state.angle };
+
+    this.setInput({ moveF: 1, moveS: 0, turn: 0, run: false });
+    for (let i = 0; i < ticks; i++) this.tickOnce();
+    const walkDist = Math.hypot(this.rt.state.px - start.px, this.rt.state.pz - start.pz);
+
+    simTeleport(this.rt.state, '16th-plaza', start.px, start.pz, start.angle, 'street');
+
+    this.setInput({ moveF: 1, moveS: 0, turn: 0, run: true });
+    for (let i = 0; i < ticks; i++) this.tickOnce();
+    const runDist = Math.hypot(this.rt.state.px - start.px, this.rt.state.pz - start.pz);
+
+    this.setInput({ moveF: 0, moveS: 0, turn: 0, run: false });
+
+    const ratio = walkDist > 1e-6 ? runDist / walkDist : 0;
+    const lo = RUN_SPEED_MULT * 0.92;
+    const hi = RUN_SPEED_MULT * 1.08;
+    if (walkDist >= 0.5 && ratio >= lo && ratio <= hi) {
+      emit(
+        this.ev({
+          type: 'run_speed_ok',
+          ticks,
+          walkDist: Number(walkDist.toFixed(4)),
+          runDist: Number(runDist.toFixed(4)),
+          ratio: Number(ratio.toFixed(4)),
+        }),
+      );
+    } else {
+      emit(
+        this.ev({
+          type: 'run_speed_fail',
+          ticks,
+          walkDist: Number(walkDist.toFixed(4)),
+          runDist: Number(runDist.toFixed(4)),
+          ratio: Number(ratio.toFixed(4)),
+          reason:
+            walkDist < 0.5
+              ? 'walk distance too short'
+              : `ratio ${ratio.toFixed(3)} not in [${lo.toFixed(2)}, ${hi.toFixed(2)}]`,
         }),
       );
     }

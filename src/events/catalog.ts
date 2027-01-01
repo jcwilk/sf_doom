@@ -96,6 +96,21 @@ export type SimEvent =
       deltaYaw: number;
       reason: string;
     })
+  | (SimEventBase & {
+      type: 'run_speed_ok';
+      ticks: number;
+      walkDist: number;
+      runDist: number;
+      ratio: number;
+    })
+  | (SimEventBase & {
+      type: 'run_speed_fail';
+      ticks: number;
+      walkDist: number;
+      runDist: number;
+      ratio: number;
+      reason: string;
+    })
   | (SimEventBase & { type: 'warning'; code: string; message: string })
   | (SimEventBase & { type: 'error'; code: string; message: string });
 
@@ -165,6 +180,12 @@ export const EVENT_JSON_SCHEMA = {
             'stair_clearance',
             'culled_in_view',
             'visibility_ok',
+            'move_axis_ok',
+            'move_axis_fail',
+            'turn_axis_ok',
+            'turn_axis_fail',
+            'run_speed_ok',
+            'run_speed_fail',
             'warning',
             'error',
           ],

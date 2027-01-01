@@ -175,7 +175,12 @@ async function browserStep(
       break;
     case 'input':
       await page.evaluate((s) => {
-        window.__sfdoom.setInput({ moveF: s.moveF, moveS: s.moveS, turn: s.turn });
+        window.__sfdoom.setInput({
+          moveF: s.moveF,
+          moveS: s.moveS,
+          turn: s.turn,
+          run: s.run ?? false,
+        });
       }, step);
       await advanceTicks(page, step.ticks, { realTime, ticksPerFrame: 10 });
       await page.evaluate(() => window.__sfdoom.setInput({ moveF: 0, moveS: 0, turn: 0 }));
