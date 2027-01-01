@@ -45,6 +45,13 @@ export interface GameState {
   trainDoorsClosed: boolean;
   trainDoorAnim: number;
   trainRiding: boolean;
+  trainBoarding: boolean;
+  trainBoardAnim: number;
+  trainBoardFade: number;
+  trainBoardDoorOpen: number;
+  trainBoardStartX: number;
+  trainBoardStartZ: number;
+  trainBoardStartYaw: number;
   phoneRaised: boolean;
   transitMapOpen: boolean;
   timeOfDay: number;
@@ -91,6 +98,13 @@ export function createInitialState(seed: number, fastTime: boolean): GameState {
     trainDoorsClosed: false,
     trainDoorAnim: 0,
     trainRiding: false,
+    trainBoarding: false,
+    trainBoardAnim: 0,
+    trainBoardFade: 0,
+    trainBoardDoorOpen: 0,
+    trainBoardStartX: 0,
+    trainBoardStartZ: 0,
+    trainBoardStartYaw: 0,
     phoneRaised: false,
     transitMapOpen: false,
     timeOfDay: fastTime ? 0.42 : 0.42,
