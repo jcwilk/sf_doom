@@ -17,13 +17,18 @@ if (!scenarioId) {
   process.exit(1);
 }
 
-const vpArg = args.find((a) => a.startsWith('--viewport')) ?? '--viewport=1280x720@1';
-const vpMatch = vpArg.split('=')[1]?.match(/(\d+)x(\d+)@([\d.]+)/);
+function argValue(flag: string, fallback: string) {
+  const hit = args.find((a) => a.startsWith(`${flag}=`));
+  if (!hit) return fallback;
+  return hit.slice(flag.length + 1);
+}
+const vpArg = argValue('viewport', '1280x720@1');
+const vpMatch = vpArg.match(/(\d+)x(\d+)@([\d.]+)/);
 const width = Number(vpMatch?.[1] ?? 1280);
 const height = Number(vpMatch?.[2] ?? 720);
 const dpr = Number(vpMatch?.[3] ?? 1);
 const video = args.includes('--video');
-const shotSpec = args.find((a) => a.startsWith('--screenshots'))?.split('=')[1] ?? 'at=entered_area';
+const shotSpec = argValue('screenshots', 'at=entered_area');
 
 const def = getScenario(scenarioId);
 const outDir = path.join(root, 'out', 'captures', scenarioId);
