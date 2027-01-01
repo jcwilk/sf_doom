@@ -3,6 +3,7 @@ import {
   createInitialState,
   resetGame,
   teleport,
+  reset16thZombies,
   updateGame,
   setHarnessClock,
   type Phase,
@@ -59,6 +60,7 @@ export interface SfDoomApi {
   advanceHarnessClock: (sec: number) => void;
   action: (name: 'interact' | 'photo' | 'toggleMap') => void;
   setInput: (partial: Partial<GameRuntime['input']>) => void;
+  setAngle: (rad: number) => void;
   waitForEvent: (event: GameEventName, timeoutMs?: number) => Promise<boolean>;
   getLayoutMetrics: () => LayoutMetrics;
   sampleHudPixel: (x: number, y: number) => [number, number, number, number];
@@ -112,6 +114,7 @@ export function installSfDoomHarness(
     },
     teleport(mapId, x, y, angle = 0) {
       teleport(rt.state, mapId, x, y, angle);
+      if (mapId === '16th-plaza') reset16thZombies(rt.state);
     },
     setTimeScale(scale: number) {
       rt.timeScale = Math.max(0, scale);
@@ -132,14 +135,19 @@ export function installSfDoomHarness(
       setHarnessClock(clock);
     },
     action(name) {
-      if (name === 'interact') rt.input.interact = true;
-      if (name === 'photo') rt.input.photo = true;
-      if (name === 'toggleMap') rt.input.mapToggle = true;
-      updateGame(rt, 1 / 60);
-      onTick?.();
+      for (let i = 0; i < 4; i++) {
+        if (name === 'interact') rt.input.interact = true;
+        if (name === 'photo') rt.input.photo = true;
+        if (name === 'toggleMap') rt.input.mapToggle = true;
+        updateGame(rt, 1 / 60);
+        onTick?.();
+      }
     },
     setInput(partial) {
       Object.assign(rt.input, partial);
+    },
+    setAngle(rad: number) {
+      rt.state.angle = rad;
     },
     waitForEvent(event, timeoutMs = 5000) {
       if (getEvents().includes(event)) return Promise.resolve(true);

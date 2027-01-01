@@ -10,7 +10,8 @@ export type GameEventName =
   | 'map.opened'
   | 'map.closed'
   | 'mission.completed'
-  | 'tod.changed';
+  | 'tod.changed'
+  | 'photo.blocked';
 
 export type ScenarioStep =
   | { type: 'reset'; seed?: number }
@@ -32,7 +33,12 @@ export type ScenarioStep =
   | { type: 'waitForEvent'; event: GameEventName; timeoutMs?: number }
   | { type: 'dismissStart' }
   | { type: 'assertLayout' }
-  | { type: 'assertMapOpaque' };
+  | { type: 'assertMapOpaque' }
+  | { type: 'setAngle'; angle: number }
+  | { type: 'assertEventAbsent'; event: GameEventName }
+  | { type: 'touchDrag'; dy: number; dx?: number }
+  | { type: 'assertMoved'; minDist: number }
+  | { type: 'approach'; x: number; y: number; maxSteps?: number; within?: number };
 
 export interface ScenarioDef {
   id: string;

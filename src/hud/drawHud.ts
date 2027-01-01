@@ -63,15 +63,15 @@ function drawTransitMap(ctx: CanvasRenderingContext2D, state: GameState) {
   ctx.strokeStyle = '#888';
   ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.moveTo(60, 210);
-  ctx.lineTo(VIEW_W - 60, 210);
+  ctx.moveTo(60, 218);
+  ctx.lineTo(VIEW_W - 60, 218);
   ctx.stroke();
 
   ctx.font = 'bold 15px "Courier New", monospace';
   ctx.fillStyle = state.mapId === '16th-plaza' ? '#6f6' : '#aaa';
-  ctx.fillText('16TH', 50, 220);
+  ctx.fillText('16TH', 50, 206);
   ctx.fillStyle = state.mapId === '24th-plaza' || state.mapId === 'bart-car' ? '#6f6' : '#aaa';
-  ctx.fillText('24TH', VIEW_W - 90, 220);
+  ctx.fillText('24TH', VIEW_W - 90, 206);
 
   ctx.font = '11px "Courier New", monospace';
   const future = [
@@ -80,8 +80,8 @@ function drawTransitMap(ctx: CanvasRenderingContext2D, state: GameState) {
     { name: 'CASTRO', x: 410 },
   ];
   for (const f of future) {
-    ctx.fillStyle = '#555';
-    ctx.fillText(f.name, f.x, 268);
+    ctx.fillStyle = '#9a9a9a';
+    ctx.fillText(f.name, f.x, 272);
   }
 
   ctx.fillStyle = '#fff';

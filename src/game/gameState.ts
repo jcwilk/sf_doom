@@ -7,7 +7,8 @@ import {
   MOUSE_SENS,
 } from '../engine/constants.ts';
 import { slideMove, type GameMap, type ThingDef } from '../engine/map.ts';
-import { dist2, normalizeAngle } from '../engine/math.ts';
+import { dist2, normalizeAngle, hasLineOfSight } from '../engine/math.ts';
+import { FOV } from '../engine/constants.ts';
 import { ALL_MAPS } from '../maps/maps.ts';
 import * as rng from './rng.ts';
 import { emit, type GameEventName } from './events.ts';
@@ -278,25 +279,65 @@ function pickupCollectibles(state: GameState) {
 
 function tryPhoto(state: GameState) {
   state.phoneRaised = true;
-  const near = nearestThing(state, ['photo'], 3.5);
-  if (near && near.label) {
-    if (!state.collect.photos.includes(near.label)) {
-      state.collect.photos.push(near.label);
-      const ev = photoEventName(near.id);
-      emit(ev);
-      showMessage(state, `Photo saved: ${near.label}`, 3);
-      if (state.mapId === '24th-plaza' && near.id === 'mural' && !state.missionDone) {
-        state.missionDone = true;
-        state.phase = 'missionComplete';
-        emit('mission.completed');
-        showMessage(state, 'Mission complete! Explore or ride back.', 4);
+  const map = currentMap(state);
+  const target = pickPhotoTarget(state, map.walls);
+  if (!target) {
+    const mural = state.things.find((t) => t.id === 'mural');
+    if (mural) {
+      const d = Math.hypot(mural.x - state.px, mural.y - state.py);
+      if (d < 5.5 && !canPhotograph(state, mural, map.walls)) {
+        emit('photo.blocked');
+        showMessage(state, 'Can’t photograph through walls — get a clear view.', 2.5);
       }
+    }
+  } else if (target.label && !state.collect.photos.includes(target.label)) {
+    state.collect.photos.push(target.label);
+    const ev = photoEventName(target.id);
+    emit(ev);
+    showMessage(state, `Photo saved: ${target.label}`, 3);
+    if (state.mapId === '24th-plaza' && target.id === 'mural' && !state.missionDone) {
+      state.missionDone = true;
+      state.phase = 'missionComplete';
+      emit('mission.completed');
+      showMessage(state, 'Mission complete! Explore or ride back.', 4);
     }
   }
   window.setTimeout(() => {
     state.phoneRaised = false;
   }, 600);
 }
+
+function pickPhotoTarget(state: GameState, walls: import('../engine/map.ts').WallDef[]) {
+  const maxDist = 4.25;
+  let best: ThingDef | null = null;
+  let bestD = maxDist * maxDist;
+  for (const t of state.things) {
+    if (t.kind !== 'photo') continue;
+    if (!canPhotograph(state, t, walls)) continue;
+    const d = dist2(state.px, state.py, t.x, t.y);
+    if (d < bestD) {
+      bestD = d;
+      best = t;
+    }
+  }
+  return best;
+}
+
+export function canPhotograph(
+  state: GameState,
+  thing: ThingDef,
+  walls: import('../engine/map.ts').WallDef[],
+): boolean {
+  const dx = thing.x - state.px;
+  const dy = thing.y - state.py;
+  const dist = Math.hypot(dx, dy);
+  if (dist > 4.25) return false;
+  const angleTo = Math.atan2(dy, dx);
+  const rel = normalizeAngle(angleTo - state.angle);
+  if (Math.abs(rel) > FOV / 2 + 0.12) return false;
+  return hasLineOfSight(state.px, state.py, thing.x, thing.y, walls);
+}
+
 
 function photoEventName(id: string): GameEventName {
   if (id === 'mural') return 'photo.taken:mural';
@@ -328,6 +369,11 @@ export function teleport(
   state.px = x;
   state.py = y;
   state.angle = angle;
+}
+
+export function reset16thZombies(state: GameState) {
+  if (state.mapId !== '16th-plaza') return;
+  state.zombies = map16Zombies();
 }
 
 function map16Zombies(): Zombie[] {

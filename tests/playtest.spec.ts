@@ -18,6 +18,7 @@ async function withViewport(
   const context = await browser.newContext({
     viewport: { width: vp.width, height: vp.height },
     deviceScaleFactor: vp.deviceScaleFactor,
+    hasTouch: vp.id.startsWith('mobile'),
   });
   if (vp.deviceScaleFactor === 1) {
     await context.addInitScript(() => {

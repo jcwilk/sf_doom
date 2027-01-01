@@ -80,39 +80,51 @@ function syncKeys() {
   rt.input.turn = (keys.has('arrowright') ? 1 : 0) + (keys.has('arrowleft') ? -1 : 0);
 }
 
+const inputSurface = hudCanvas;
+
 document.addEventListener('pointerlockchange', () => {
-  pointerLocked = document.pointerLockElement === gameCanvas;
+  pointerLocked = document.pointerLockElement === inputSurface;
   hint.classList.toggle('hidden', pointerLocked);
 });
 
 hint.addEventListener('click', () => {
-  gameCanvas.requestPointerLock();
+  inputSurface.requestPointerLock();
 });
 
-gameCanvas.addEventListener('mousemove', (e) => {
+inputSurface.addEventListener('mousemove', (e) => {
   if (!pointerLocked) return;
   rt.state.angle -= e.movementX * MOUSE_SENS;
 });
 
 let touchId: number | null = null;
 let touchStart = { x: 0, y: 0 };
-gameCanvas.addEventListener('touchstart', (e) => {
-  if (e.touches.length === 1) {
-    touchId = e.touches[0].identifier;
-    touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-  }
-});
-gameCanvas.addEventListener('touchmove', (e) => {
-  for (const t of e.touches) {
-    if (t.identifier === touchId) {
-      const dx = t.clientX - touchStart.x;
-      const dy = t.clientY - touchStart.y;
-      rt.input.moveF = clamp(dy / -60, -1, 1);
-      rt.input.turn = clamp(dx / 80, -1, 1);
+inputSurface.addEventListener(
+  'touchstart',
+  (e) => {
+    if (e.touches.length === 1) {
+      touchId = e.touches[0].identifier;
+      touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      e.preventDefault();
     }
-  }
-});
-gameCanvas.addEventListener('touchend', () => {
+  },
+  { passive: false },
+);
+inputSurface.addEventListener(
+  'touchmove',
+  (e) => {
+    for (const t of e.touches) {
+      if (t.identifier === touchId) {
+        const dx = t.clientX - touchStart.x;
+        const dy = t.clientY - touchStart.y;
+        rt.input.moveF = clamp(dy / -60, -1, 1);
+        rt.input.turn = clamp(dx / 80, -1, 1);
+        e.preventDefault();
+      }
+    }
+  },
+  { passive: false },
+);
+inputSurface.addEventListener('touchend', () => {
   touchId = null;
   rt.input.moveF = 0;
   rt.input.turn = 0;
@@ -164,6 +176,7 @@ function paintFrame() {
       phoneRaised: state.phoneRaised,
       phoneTex,
       trainWindowStripe: state.mapId === 'bart-car' ? state.trainProgress * 40 : undefined,
+      interiorCeiling: state.mapId === 'bart-car',
     });
     hctx.clearRect(0, 0, VIEW_W, FRAME_H);
     hctx.drawImage(gameCanvas, 0, 0);

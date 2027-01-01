@@ -10,7 +10,8 @@ export type GameEventName =
   | 'map.opened'
   | 'map.closed'
   | 'mission.completed'
-  | 'tod.changed';
+  | 'tod.changed'
+  | 'photo.blocked';
 
 const log: GameEventName[] = [];
 const listeners = new Set<(e: GameEventName) => void>();

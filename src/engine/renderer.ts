@@ -40,9 +40,13 @@ export class SectorRenderer {
     phoneRaised: boolean;
     phoneTex: TexAtlas;
     trainWindowStripe?: number;
+    interiorCeiling?: boolean;
   }) {
     const data = this.imageData.data;
     const { px, py, angle, walls, sectors, textures, sky, floorTint } = opts;
+    const ceilSky: [number, number, number] = opts.interiorCeiling
+      ? [42, 44, 50]
+      : sky.top;
 
     const playerSector = 0;
     const sec = sectors[playerSector] ?? sectors[0];
@@ -60,7 +64,9 @@ export class SectorRenderer {
         this.depth[x] = 1e9;
         for (let y = 0; y < VIEW_H; y++) {
           const t = y / VIEW_H;
-          const [r, g, b] = lerpColor(sky.top, sky.horizon, t < 0.45 ? t / 0.45 : 1);
+          const [r, g, b] = opts.interiorCeiling
+            ? ceilSky
+            : lerpColor(sky.top, sky.horizon, t < 0.45 ? t / 0.45 : 1);
           setPx(data, x, y, r, g, b, 255);
         }
         continue;
@@ -84,7 +90,7 @@ export class SectorRenderer {
       for (let y = 0; y < VIEW_H; y++) {
         if (y < wallTop) {
           const t = y / (VIEW_H / 2);
-          const [r, g, b] = lerpColor(sky.top, sky.horizon, t);
+          const [r, g, b] = opts.interiorCeiling ? ceilSky : lerpColor(sky.top, sky.horizon, t);
           setPx(data, x, y, r, g, b, 255);
         } else if (y > wallBot) {
           const shade = clamp(1 - dist / 22, 0.25, 1);
@@ -217,10 +223,10 @@ function drawTrainWindows(data: Uint8ClampedArray, offset: number, sky: SkyColor
 }
 
 function drawHandPhone(data: Uint8ClampedArray, phone: TexAtlas) {
-  const baseX = Math.floor(VIEW_W * 0.68);
-  const baseY = Math.floor(VIEW_H * 0.56);
   const pw = 96;
   const ph = 128;
+  const baseX = Math.floor(VIEW_W * 0.66);
+  const baseY = VIEW_H - ph - 6;
   for (let y = 0; y < ph; y++) {
     for (let x = 0; x < pw; x++) {
       const xx = baseX + x;

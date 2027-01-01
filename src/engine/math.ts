@@ -58,3 +58,19 @@ export function rayWallIntersect(
   }
   return best;
 }
+
+export function hasLineOfSight(
+  ox: number,
+  oy: number,
+  tx: number,
+  ty: number,
+  walls: { x1: number; y1: number; x2: number; y2: number }[],
+  margin = 0.12,
+): boolean {
+  const dx = tx - ox;
+  const dy = ty - oy;
+  const dist = Math.hypot(dx, dy);
+  if (dist < 0.05) return true;
+  const hit = rayWallIntersect(ox, oy, dx, dy, walls);
+  return !hit || hit.dist >= dist - margin;
+}
