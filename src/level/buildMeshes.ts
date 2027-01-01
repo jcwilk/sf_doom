@@ -3,7 +3,7 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { Scene } from '@babylonjs/core/scene';
 import earcut from 'earcut';
-import type { BuiltLevel, DerivedLine } from './types.ts';
+import type { BuiltLevel, DerivedLine, DerivedSide } from './types.ts';
 import { LEVEL_LAYERS } from './layers.ts';
 import {
   facadeVisualHeightM,
@@ -197,60 +197,75 @@ function wallOverride(sector: BuiltLevel['map']['sectors'][0], edge: number): Se
   return sector.walls?.find((w) => w.edge === edge);
 }
 
-function wallsForLine(scene: Scene, lit: Mesh[], level: BuiltLevel, l: DerivedLine, edgeOnFront: number) {
-  const fSec = level.map.sectors[l.front.sectorIndex]!;
+/** Wall quads stop at the sector ceiling even when `sky` removes the ceiling mesh. */
+function sectorWallTop(s: BuiltLevel['map']['sectors'][0]) {
+  return s.ceil;
+}
+
+function wallsOnSide(
+  scene: Scene,
+  lit: Mesh[],
+  level: BuiltLevel,
+  l: DerivedLine,
+  side: DerivedSide,
+  edge: number,
+  other: DerivedSide | null,
+  suffix: string,
+) {
+  const fSec = level.map.sectors[side.sectorIndex]!;
   const fFloor = fSec.floor;
-  const fCeil = fSec.sky ? fFloor + 12 : fSec.ceil;
+  const fWallTop = sectorWallTop(fSec);
   let bFloor = fFloor;
-  let bCeil = fCeil;
-  if (l.back) {
-    const bSec = level.map.sectors[l.back.sectorIndex]!;
+  let bWallTop = fWallTop;
+  if (other) {
+    const bSec = level.map.sectors[other.sectorIndex]!;
     bFloor = bSec.floor;
-    bCeil = bSec.sky ? bFloor + 12 : bSec.ceil;
+    bWallTop = sectorWallTop(bSec);
   }
   const sid = sectorIdFromTag(fSec.tag);
-  const ov = wallOverride(fSec, edgeOnFront);
+  const ov = wallOverride(fSec, edge);
+  const texSide = side;
 
-  if (!l.back) {
+  if (!other) {
     addWallSegment(
       scene,
       lit,
-      `w_${fSec.id}_${l.v1}`,
+      `w_${fSec.id}_${l.v1}_${suffix}`,
       l.x1,
       l.z1,
       l.x2,
       l.z2,
       fFloor,
-      fCeil,
-      l.front.middleTex,
+      fWallTop,
+      texSide.middleTex,
       sid,
-      l.front.sectorIndex,
+      side.sectorIndex,
       level,
-      l.front.uOff,
-      l.front.vOff,
+      texSide.uOff,
+      texSide.vOff,
     );
     return;
   }
 
   const useLower =
     ov?.lowerTop !== undefined
-      ? { y0: fFloor, y1: ov.lowerTop, tex: l.front.lowerTex }
+      ? { y0: fFloor, y1: ov.lowerTop, tex: texSide.lowerTex }
       : fFloor > bFloor + 0.04
-        ? { y0: bFloor, y1: fFloor, tex: l.front.lowerTex }
+        ? { y0: bFloor, y1: fFloor, tex: texSide.lowerTex }
         : null;
 
   let useUpper: { y0: number; y1: number; tex: string } | null = null;
   if (ov?.upperBase !== undefined) {
-    useUpper = { y0: ov.upperBase, y1: fCeil, tex: l.front.upperTex };
-  } else if (l.back && fCeil < bCeil - 0.04 && !level.map.sectors[l.back.sectorIndex]!.sky) {
-    useUpper = { y0: fCeil, y1: bCeil, tex: l.front.upperTex };
+    useUpper = { y0: ov.upperBase, y1: fWallTop, tex: texSide.upperTex };
+  } else if (other && fWallTop < bWallTop - 0.04 && !level.map.sectors[other.sectorIndex]!.sky) {
+    useUpper = { y0: fWallTop, y1: bWallTop, tex: texSide.upperTex };
   }
 
   if (useLower) {
     addWallSegment(
       scene,
       lit,
-      `wl_${fSec.id}`,
+      `wl_${fSec.id}_${suffix}`,
       l.x1,
       l.z1,
       l.x2,
@@ -259,17 +274,17 @@ function wallsForLine(scene: Scene, lit: Mesh[], level: BuiltLevel, l: DerivedLi
       useLower.y1,
       useLower.tex,
       sid,
-      l.front.sectorIndex,
+      side.sectorIndex,
       level,
-      l.front.uOff,
-      l.front.vOff,
+      texSide.uOff,
+      texSide.vOff,
     );
   }
   if (useUpper) {
     addWallSegment(
       scene,
       lit,
-      `wu_${fSec.id}`,
+      `wu_${fSec.id}_${suffix}`,
       l.x1,
       l.z1,
       l.x2,
@@ -278,63 +293,71 @@ function wallsForLine(scene: Scene, lit: Mesh[], level: BuiltLevel, l: DerivedLi
       useUpper.y1,
       useUpper.tex,
       sid,
-      l.front.sectorIndex,
+      side.sectorIndex,
       level,
-      l.front.uOff,
-      l.front.vOff,
+      texSide.uOff,
+      texSide.vOff,
     );
   }
 
-  if (!l.blocking && !useLower && !useUpper) {
-    if (Math.abs(fFloor - bFloor) < 0.08 && Math.abs(fCeil - bCeil) < 0.08) return;
-  }
+  const portalGap = ov?.lowerTop !== undefined && ov.upperBase !== undefined;
+  const drawMiddle =
+    (l.blocking && Math.abs(fFloor - bFloor) < 0.08) ||
+    (portalGap && !useLower && !useUpper);
 
-  if (l.blocking && Math.abs(fFloor - bFloor) < 0.08) {
-    const y0 = Math.max(fFloor, bFloor);
-    const y1 = Math.min(fCeil, bCeil);
-    const gapMid = ov?.lowerTop !== undefined && ov.upperBase !== undefined;
-    if (gapMid && ov.lowerTop !== undefined && ov.upperBase !== undefined) {
+  if (drawMiddle) {
+    if (portalGap && ov.lowerTop !== undefined && ov.upperBase !== undefined) {
       const midTop = ov.lowerTop;
       const midBot = ov.upperBase;
-      if (midTop < midBot - 0.04) {
+      if (midBot - midTop > 0.04) {
         addWallSegment(
           scene,
           lit,
-          `wm_${fSec.id}`,
+          `wm_${fSec.id}_${suffix}`,
           l.x1,
           l.z1,
           l.x2,
           l.z2,
           midTop,
           midBot,
-          l.front.middleTex,
+          texSide.middleTex,
           sid,
-          l.front.sectorIndex,
+          side.sectorIndex,
           level,
         );
       }
-    } else {
+    } else if (l.blocking) {
+      const y0 = Math.max(fFloor, bFloor);
+      const y1 = Math.min(fWallTop, bWallTop);
       addWallSegment(
         scene,
         lit,
-        `wm_${fSec.id}`,
+        `wm_${fSec.id}_${suffix}`,
         l.x1,
         l.z1,
         l.x2,
         l.z2,
         y0,
         y1,
-        l.front.middleTex,
+        texSide.middleTex,
         sid,
-        l.front.sectorIndex,
+        side.sectorIndex,
         level,
       );
     }
   }
 }
 
-function edgeIndexForLine(level: BuiltLevel, l: DerivedLine): number {
-  const s = level.map.sectors[l.front.sectorIndex]!;
+function wallsForLine(scene: Scene, lit: Mesh[], level: BuiltLevel, l: DerivedLine, edgeOnFront: number) {
+  wallsOnSide(scene, lit, level, l, l.front, edgeOnFront, l.back, 'f');
+  if (l.back) {
+    const backEdge = edgeIndexForLine(level, l, l.back.sectorIndex);
+    wallsOnSide(scene, lit, level, l, l.back, backEdge, l.front, 'b');
+  }
+}
+
+function edgeIndexForLine(level: BuiltLevel, l: DerivedLine, sectorIndex = l.front.sectorIndex): number {
+  const s = level.map.sectors[sectorIndex]!;
   const verts = s.vertexIndices;
   for (let e = 0; e < verts.length; e++) {
     const v1 = verts[e]!;

@@ -82,7 +82,11 @@ export function buildSectorColliders(level: BuiltLevel): Aabb[] {
     boxes.push({ minX, maxX, minZ, maxZ });
   }
   if (level.map.id === 'testbox') {
-    boxes.push({ minX: -1, maxX: 21, minZ: -1, maxZ: 21 });
+    const m = 0.55;
+    boxes.push({ minX: -m, maxX: 21 + m, minZ: -m, maxZ: 0 });
+    boxes.push({ minX: -m, maxX: 21 + m, minZ: 20, maxZ: 20 + m });
+    boxes.push({ minX: -m, maxX: 0, minZ: -m, maxZ: 20 + m });
+    boxes.push({ minX: 21, maxX: 21 + m, minZ: -m, maxZ: 20 + m });
   } else {
     boxes.push({ minX: -52, maxX: 52, minZ: 82, maxZ: 84 });
     boxes.push({ minX: -52, maxX: 52, minZ: -84, maxZ: -82 });

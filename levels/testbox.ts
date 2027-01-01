@@ -8,10 +8,10 @@ import type { BuiltLevel } from '../src/level/types.ts';
 export function testboxMap(): BuiltLevel {
   const A = new LevelAuthor('testbox', 'UV / steps / sky / window regression');
 
-  A.rect('main_room', 0, 0, 10, 10, 0, 3, 'plaza_paver', 'plaza_paver', 'plaza', {
+  /** East edge at x=9.5 is open to step sectors (shared two-sided lines). */
+  A.rect('main_room', 0, 0, 9.5, 10, 0, 3, 'plaza_paver', 'plaza_paver', 'plaza', {
     walls: [
       { edge: 0, middleTex: 'facade_mission_a' },
-      { edge: 1, middleTex: 'facade_mission_a' },
       {
         edge: 2,
         lowerTex: 'facade_mission_a',
@@ -43,14 +43,25 @@ export function testboxMap(): BuiltLevel {
   for (let i = 0; i < 4; i++) {
     const [z0, z1] = zBands[i]!;
     A.rect(`step_${i}`, 9.5, z0, 10.5, z1, stepFloors[i]!, stepFloors[i]! + 3, 'stairs_step', 'concrete_station', 'stairs', {
-      walls: [{ edge: 3, middleTex: 'stairs_step' }],
+      walls: [
+        { edge: 1, middleTex: 'stairs_step' },
+        { edge: 3, blocking: false },
+      ],
     });
   }
 
-  A.rect('sky_court', 0, 10, 10, 20, 0, 8, 'plaza_paver', 'plaza_paver', 'plaza', {
+  /** maxX=9.5 so the south edge shares verts with main_room (portal + window sills). */
+  A.rect('sky_court', 0, 10, 9.5, 20, 0, 8, 'plaza_paver', 'plaza_paver', 'plaza', {
     sky: true,
     walls: [
-      { edge: 0, middleTex: 'facade_mission_c' },
+      {
+        edge: 0,
+        lowerTex: 'facade_mission_c',
+        lowerTop: 1.2,
+        upperTex: 'facade_mission_c',
+        upperBase: 2.2,
+        blocking: false,
+      },
       { edge: 1, middleTex: 'facade_mission_c' },
       { edge: 3, middleTex: 'facade_mission_c' },
     ],
@@ -68,7 +79,7 @@ export function getTestboxLevel(): BuiltLevel {
 }
 
 export const TESTBOX_CAPTURE_VIEWS = {
-  steps: { x: 5, z: 11.8, yaw: -Math.PI / 2 + 0.15, label: 'Main room toward stepped portal' },
-  window: { x: 5, z: 11.5, yaw: -Math.PI / 2 - 0.05, label: 'North window to sky court' },
-  court: { x: 5, z: 14, yaw: -Math.PI / 2 + 0.1, label: 'Sky courtyard' },
+  steps: { x: 3.2, z: 5, yaw: 0.06, label: 'Main room toward stepped portal' },
+  window: { x: 5, z: 11.8, yaw: -Math.PI / 2, label: 'South window to sky court' },
+  court: { x: 5, z: 16.5, yaw: 0.75, label: 'Sky courtyard facades' },
 } as const;
