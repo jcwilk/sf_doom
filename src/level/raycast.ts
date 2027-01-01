@@ -18,7 +18,7 @@ function raySegHit(
   if (Math.abs(denom) < 1e-9) return null;
   const t = ((x1 - ox) * sz - (z1 - oz) * sx) / denom;
   const u = ((x1 - ox) * dz - (z1 - oz) * dx) / denom;
-  if (t < 0.05 || u < 0 || u > 1) return null;
+  if (t < 0.001 || u < 0 || u > 1) return null;
   return t;
 }
 

@@ -90,6 +90,7 @@
             "mission_updated",
             "mission_started",
             "hud_message",
+            "near_wall",
             "warning",
             "error"
           ]

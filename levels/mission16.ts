@@ -111,7 +111,7 @@ export function mission16Map(): BuiltLevel {
       sky: true,
       layer: 'street',
       floorRot: Math.PI / 2,
-      light: 0.92 - i * 0.03,
+      light: isLast ? 1.05 : 0.98 - i * 0.01,
       walls: [
         { edge: 0, lowerTex: 'bart_entrance_wall', portalTex: 'railing_papel_picado', midY0: 0.15, midY1: 1.35, blocking: true },
         { edge: 2, lowerTex: 'bart_entrance_wall', portalTex: 'railing_papel_picado', midY0: 0.15, midY1: 1.35, blocking: true },
@@ -205,7 +205,7 @@ export function mission16Map(): BuiltLevel {
 
   // SW BART Entrance Pit:
   // Open upper flight (8 steps, x=-33 -> -21, floor -0.2 -> -4.05, drop 0.55m/step walkable!)
-  // Concrete pit walls + papel-picado railing around N/S/E rim + figural mosaic band spanning tunnel mouth at x=-21!
+  // Concrete pit walls + papel-picado railing around N/S/E rim + bright figural mosaic band over tunnel mouth at x=-21!
   const swOpenSteps = 8;
   const swStepW = 1.5; // 8 * 1.5 = 12m (-33..-21)
   for (let i = 0; i < swOpenSteps; i++) {
@@ -217,7 +217,7 @@ export function mission16Map(): BuiltLevel {
       sky: true,
       layer: 'street',
       floorRot: Math.PI / 2,
-      light: 0.94 - i * 0.03,
+      light: isLast ? 1.05 : 0.98 - i * 0.01,
       walls: [
         { edge: 0, lowerTex: 'bart_entrance_wall', portalTex: 'railing_papel_picado', midY0: 0.15, midY1: 1.35, blocking: true },
         { edge: 2, lowerTex: 'bart_entrance_wall', portalTex: 'railing_papel_picado', midY0: 0.15, midY1: 1.35, blocking: true },
@@ -228,23 +228,27 @@ export function mission16Map(): BuiltLevel {
     });
   }
 
-  // Covered lower flight under plaza (6 steps, x=-21 -> -15, floor -4.6 -> -7.9, ceil=-1.75)
+  // Covered lower flight under plaza (6 steps, x=-21 -> -15, floor -4.6 -> -7.9, concrete ceiling beams -> -3.5)
+  // East edge at x=-15 is OPEN (openSky + non-blocking) so it visually joins mezz_sw_entry seamlessly with zero wall!
   const swCoveredSteps = 6;
   const swCovW = 1.0; // 6 * 1.0 = 6m (-21..-15)
   for (let i = 0; i < swCoveredSteps; i++) {
     const x0 = -21 + i * swCovW;
     const x1 = x0 + swCovW;
     const fl = -4.6 - i * 0.55;
+    const cl = i < 2 ? -2.0 : i < 4 ? -2.8 : -3.5;
     const isLast = i === swCoveredSteps - 1;
-    A.rect(`sw_tunnel_${i}`, x0, -33, x1, -24, fl, -1.75, 'stairs_step', 'platform_ceiling', 'stairs', {
+    A.rect(`sw_tunnel_${i}`, x0, -33, x1, -24, fl, cl, 'stairs_step', 'platform_ceiling', 'stairs', {
       sky: false,
       layer: 'street',
       floorRot: Math.PI / 2,
-      light: 0.82 - i * 0.02,
+      light: 0.96,
       walls: [
         { edge: 0, middleTex: 'station_wall_tile', lowerTex: 'station_wall_tile', blocking: true },
         { edge: 2, middleTex: 'station_wall_tile', lowerTex: 'station_wall_tile', blocking: true },
-        ...(isLast ? [{ edge: 1, middleTex: 'station_wall_tile' as const, blocking: true }] : []),
+        ...(isLast
+          ? [{ edge: 1, openSky: true, blocking: false }]
+          : [{ edge: 1, upperTex: 'concrete_station' as const }]),
       ],
     });
   }
@@ -258,14 +262,24 @@ export function mission16Map(): BuiltLevel {
   // LAYER 2: 'mezz' (Y = -8.0, arched vaulted mezzanine + fare gates + stairs)
   // =========================================================================
 
-  // Arrival corridor from SW entrance tunnel bottom (x=-18..-14, z=-33..-24) turning north into unpaid lobby
-  A.rect('mezz_sw_entry', -18, -33, -14, -24, -8, -3.5, 'platform_floor', 'platform_ceiling', 'concourse', {
+  // Arrival hall directly joining sw_tunnel_5 at x=-15 (open west edge -> zero wall, zero pop!)
+  // Wide sunlit-bright red-brick passage extending to x=+6 and opening directly north into the vaulted concourse.
+  A.rect('mezz_sw_entry', -15, -33, 6, -24, -8, -3.5, 'platform_floor', 'platform_ceiling', 'concourse', {
     layer: 'mezz',
-    light: 0.85,
+    light: 0.96,
+    walls: [
+      { edge: 0, middleTex: 'station_wall_tile' },
+      { edge: 1, middleTex: 'station_wall_tile' },
+      { edge: 3, openSky: true, blocking: false },
+    ],
   });
-  A.rect('mezz_sw_hall', -14, -33, -4, -20, -8, -3.5, 'platform_floor', 'platform_ceiling', 'concourse', {
+  A.rect('mezz_sw_hall', -14, -24, 6, -20, -8, -3.2, 'platform_floor', 'platform_ceiling', 'concourse', {
     layer: 'mezz',
-    light: 0.88,
+    light: 0.98,
+    walls: [
+      { edge: 1, middleTex: 'station_wall_tile' },
+      { edge: 3, middleTex: 'station_wall_tile' },
+    ],
   });
 
   // Unpaid south fare lobby (x=-14..14, z=-20..-11.5) with vaulted arch ceiling ribs!
@@ -397,22 +411,29 @@ export function mission16Map(): BuiltLevel {
   });
 
   for (let i = 0; i < 10; i++) {
-    const z0 = -2.0 + i * 1.0;
-    const z1 = z0 + 1.0;
-    const fl = -8.55 - i * 0.55; // reaches -13.5 at i=9
-    A.rect(`plat_stair_${i}`, -1.9, z0, 1.9, z1, fl, -3.2 - i * 0.3, 'stairs_step', 'platform_ceiling', 'stairs', {
+    const z0 = -2.0 + i * 0.8;
+    const z1 = z0 + 0.8;
+    const fl = -8.55 - i * 0.55; // reaches -13.50 at i=9 (z=5.2..6.0), every step <= 0.55m walkable
+    const cl = -3.4 - i * 0.62; // descends smoothly toward platform ceiling
+    A.rect(`plat_stair_${i}`, -1.9, z0, 1.9, z1, fl, cl, 'stairs_step', 'platform_ceiling', 'stairs', {
       layer: 'mezz',
-      light: 0.84 - i * 0.01,
+      light: 0.94,
     });
   }
-
-  A.rect('mezz_p_north_rib', -14, 8.0, 14, 8.8, -8, -4.1, 'platform_floor', 'concrete_station', 'concourse', {
+  // Open bottom landing at platform elevation (-13.5, ceil -10.0) so north view opens straight onto platform with zero wall!
+  A.rect('plat_stair_exit', -1.9, 6.0, 1.9, 8.0, -13.5, -10.0, 'platform_floor', 'platform_ceiling', 'platform', {
     layer: 'mezz',
-    light: 0.86,
+    light: 0.96,
+    walls: [{ edge: 2, openSky: true, blocking: false }],
   });
-  A.rect('mezz_p_north', -14, 8.8, 14, 18.0, -8, -3.0, 'platform_floor', 'platform_ceiling', 'concourse', {
+
+  A.rect('mezz_p_north_w', -14, 8.0, -1.9, 18.0, -8, -3.0, 'platform_floor', 'platform_ceiling', 'concourse', {
     layer: 'mezz',
-    light: 0.88,
+    light: 0.9,
+  });
+  A.rect('mezz_p_north_e', 1.9, 8.0, 14, 18.0, -8, -3.0, 'platform_floor', 'platform_ceiling', 'concourse', {
+    layer: 'mezz',
+    light: 0.9,
   });
 
   // =========================================================================
@@ -608,8 +629,8 @@ export function mission16Map(): BuiltLevel {
     id: 'sw_pit_to_mezz',
     fromLayer: 'street',
     toLayer: 'mezz',
-    minX: -16.5,
-    maxX: -14.8,
+    minX: -15.4,
+    maxX: -14.2,
     minZ: -33,
     maxZ: -24,
   });
@@ -617,8 +638,8 @@ export function mission16Map(): BuiltLevel {
     id: 'mezz_to_sw_pit',
     fromLayer: 'mezz',
     toLayer: 'street',
-    minX: -18.0,
-    maxX: -16.9,
+    minX: -16.4,
+    maxX: -15.5,
     minZ: -33,
     maxZ: -24,
   });
@@ -628,17 +649,17 @@ export function mission16Map(): BuiltLevel {
     toLayer: 'platform',
     minX: -1.9,
     maxX: 1.9,
-    minZ: 6.5,
+    minZ: 5.6,
     maxZ: 8.2,
   });
 
   // =========================================================================
   // THINGS: player_start, waypoints, zombies, collectibles, street furniture
   // =========================================================================
-  A.thing({ id: 'player_start', kind: 'player_start', x: -11, z: 22, yaw: -Math.PI / 2 });
+  A.thing({ id: 'player_start', kind: 'player_start', x: -4.2, z: 24.0, yaw: -1.25 });
 
   const wp = [
-    ['spawn', -11, 22],
+    ['spawn', -4.2, 24.0],
     ['plaza_center', 10, 12],
     ['clipper', 8, 11],
     ['zombie_plaza', 13.5, 19],
@@ -646,9 +667,10 @@ export function mission16Map(): BuiltLevel {
     ['mural', -12.4, -6],
     ['kiosk_w', -11.5, -22],
     ['sw_plaza_top', -35, -28.5],
-    ['stairs_top', -32, -28.5],
-    ['stairs_mid', -15.6, -28.5],
-    ['mezz_turn', -10, -24],
+    ['stairs_top', -31, -28.5],
+    ['stairs_mid', -14.8, -28.5],
+    ['mezz_turn', -10.5, -26.5],
+    ['mezz_turn2', -7.0, -21.0],
     ['mezz_lobby', 0, -16],
     ['concourse', 0, -10.75],
     ['plat_stair_top', 0, -2.5],

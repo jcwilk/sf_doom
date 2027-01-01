@@ -2,6 +2,7 @@ import { pushCircle } from '../world/collision.ts';
 import { ensureMission16Colliders } from '../world/level16.ts';
 import { getActiveLevel } from '../../levels/registry.ts';
 import { sampleFloorY } from '../level/query.ts';
+import { nearestBlockingWallDistance } from '../level/raycast.ts';
 import type { LevelLayer } from '../level/layers.ts';
 import { createInitialState, type GameState } from '../game/state.ts';
 import type { GameRuntime, GameInput } from '../game/runtime.ts';
@@ -174,6 +175,7 @@ export class SimHost {
     updateGame(this.rt, SIM_DT, this.pushPlayer.bind(this));
     const after = snapshotPlayer(this.rt.state);
     this.detectCollision(before, after);
+    this.detectNearWall();
     this.detectStairs(after);
     this.syncArea(this.rt.state);
     this.detectMovement(after);
@@ -261,6 +263,24 @@ export class SimHost {
           type: 'error',
           code: 'out_of_bounds',
           message: `player left nav volume at ${state.px.toFixed(2)},${state.pz.toFixed(2)}`,
+        }),
+      );
+    }
+  }
+
+  private detectNearWall() {
+    const st = this.rt.state;
+    if (st.mapId !== '16th-plaza') return;
+    const d = nearestBlockingWallDistance(getActiveLevel(), st.px, st.pz, st.angle, 0.5, st.layer);
+    if (d !== null && d < 0.5) {
+      emit(
+        this.ev({
+          type: 'near_wall',
+          distance: Number(d.toFixed(3)),
+          x: Number(st.px.toFixed(2)),
+          z: Number(st.pz.toFixed(2)),
+          yaw: Number(st.angle.toFixed(3)),
+          layer: st.layer,
         }),
       );
     }

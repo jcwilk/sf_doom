@@ -29,6 +29,10 @@ export interface LevelMeshMeta {
   centerX: number;
   centerY: number;
   centerZ: number;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
 }
 
 function attachMeta(
@@ -37,6 +41,10 @@ function attachMeta(
   cx: number,
   cy: number,
   cz: number,
+  minX: number,
+  maxX: number,
+  minZ: number,
+  maxZ: number,
 ): SectorId {
   const sector = sectorIdFromTag(sec.tag);
   mesh.metadata = {
@@ -46,6 +54,10 @@ function attachMeta(
     centerX: cx,
     centerY: cy,
     centerZ: cz,
+    minX,
+    maxX,
+    minZ,
+    maxZ,
   } satisfies LevelMeshMeta;
   return sector;
 }
@@ -167,7 +179,17 @@ function addWallQuad(
   const cx = (lx + rx) * 0.5;
   const cy = (y0 + y1) * 0.5;
   const cz = (lz + rz) * 0.5;
-  const sector = attachMeta(mesh, sec, cx, cy, cz);
+  const sector = attachMeta(
+    mesh,
+    sec,
+    cx,
+    cy,
+    cz,
+    Math.min(lx, rx),
+    Math.max(lx, rx),
+    Math.min(lz, rz),
+    Math.max(lz, rz),
+  );
   const need2S = doubleSided || isAlphaSurface(tex);
   mesh.material = surfaceMaterial(scene, tex, sector, `${name}_mat`, {
     doubleSided: need2S,
@@ -201,6 +223,10 @@ function buildHorizontalSurface(
   const ny = surface === 'floor' ? 1 : -1;
   let sumX = 0;
   let sumZ = 0;
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
 
   for (const vi of s.vertexIndices) {
     const v = level.map.vertices[vi]!;
@@ -211,6 +237,10 @@ function buildHorizontalSurface(
     uvs.push(rx / wM, rz / hM);
     sumX += v.x;
     sumZ += v.z;
+    if (v.x < minX) minX = v.x;
+    if (v.x > maxX) maxX = v.x;
+    if (v.z < minZ) minZ = v.z;
+    if (v.z > maxZ) maxZ = v.z;
   }
 
   // earcut outputs cross2D > 0 (normal +Y = floor). Reverse each triangle for ceilings (normal -Y).
@@ -231,7 +261,7 @@ function buildHorizontalSurface(
   vd.applyToMesh(mesh);
 
   const n = s.vertexIndices.length || 1;
-  const sector = attachMeta(mesh, s, sumX / n, y, sumZ / n);
+  const sector = attachMeta(mesh, s, sumX / n, y, sumZ / n, minX, maxX, minZ, maxZ);
   mesh.material = surfaceMaterial(scene, tex, sector, `${s.id}_${surface}_mat`, {
     doubleSided: false,
     lightGroup: s.id,
@@ -275,6 +305,7 @@ function wallsOnSide(
 
   // Lower wall facing INTO fSec:
   // Either explicit window sill (`lowerTop`) or a step/building rising on the neighbor side (`bSec.floor > fSec.floor`).
+  // An explicit `openSky: true` on a 2-sided edge marks an open layer-portal seam (suppresses step closure wall).
   if (ov?.lowerTop !== undefined && ov.lowerTop > fSec.floor + 0.02) {
     addWallQuad(
       scene,
@@ -288,7 +319,7 @@ function wallsOnSide(
       ov.fit ? 'fit' : 'lower',
       false,
     );
-  } else if (bSec.floor > fSec.floor + 0.02) {
+  } else if (!ov?.openSky && bSec.floor > fSec.floor + 0.02) {
     const useFit = ov?.fit || bOv?.fit;
     addWallQuad(
       scene,
@@ -320,6 +351,7 @@ function wallsOnSide(
       false,
     );
   } else if (
+    !ov?.openSky &&
     bSec.ceil < fSec.ceil - 0.02 &&
     !(fSec.sky && bSec.sky) &&
     !(fSec.sky && !bSec.sky && bSec.ceil <= fSec.floor + 0.05)

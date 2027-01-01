@@ -8,7 +8,7 @@ export interface Waypoint {
 }
 
 export const WAYPOINTS: Waypoint[] = [
-  { id: 'spawn', x: -11, z: 22, area: 'street_mission' },
+  { id: 'spawn', x: -4.2, z: 24.0, area: 'street_mission' },
   { id: 'plaza_center', x: 10, z: 12, area: 'plaza_16th' },
   { id: 'clipper', x: 8, z: 11, area: 'plaza_16th' },
   { id: 'zombie_plaza', x: 13.5, z: 19, area: 'plaza_16th' },
@@ -18,8 +18,9 @@ export const WAYPOINTS: Waypoint[] = [
   { id: 'sw_plaza_nw', x: -36, z: -21, area: 'plaza_16th' },
   { id: 'sw_plaza_top', x: -36, z: -28.5, area: 'plaza_16th' },
   { id: 'stairs_top', x: -31, z: -28.5, area: 'stairs_16th' },
-  { id: 'stairs_mid', x: -15.6, z: -28.5, area: 'stairs_16th' },
-  { id: 'mezz_turn', x: -10, z: -24, area: 'concourse_16th' },
+  { id: 'stairs_mid', x: -14.8, z: -28.5, area: 'stairs_16th' },
+  { id: 'mezz_turn', x: -10.5, z: -26.5, area: 'concourse_16th' },
+  { id: 'mezz_turn2', x: -7.0, z: -21.0, area: 'concourse_16th' },
   { id: 'mezz_lobby', x: 0, z: -16, area: 'concourse_16th' },
   { id: 'concourse', x: 0, z: -10.75, area: 'concourse_16th' },
   { id: 'plat_stair_top', x: 0, z: -2.5, area: 'concourse_16th' },
@@ -42,7 +43,8 @@ export const WAYPOINT_EDGES: [string, string][] = [
   ['sw_plaza_top', 'stairs_top'],
   ['stairs_top', 'stairs_mid'],
   ['stairs_mid', 'mezz_turn'],
-  ['mezz_turn', 'mezz_lobby'],
+  ['mezz_turn', 'mezz_turn2'],
+  ['mezz_turn2', 'mezz_lobby'],
   ['mezz_lobby', 'concourse'],
   ['concourse', 'plat_stair_top'],
   ['plat_stair_top', 'plat_stair_bot'],

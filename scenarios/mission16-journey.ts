@@ -46,5 +46,5 @@ export const mission16Journey: ScenarioDef = {
     'ride_started',
     'ride_arrived',
   ],
-  forbidEvents: ['error'],
+  forbidEvents: ['error', 'near_wall'],
 };

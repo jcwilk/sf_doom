@@ -45,13 +45,39 @@ export interface GameScene {
 
 const EYE = 1.65;
 
-function meshWorldXZ(m: Mesh): { x: number; z: number } {
+function meshDistanceXZ(m: Mesh, px: number, pz: number): number {
   const meta = m.metadata as Partial<LevelMeshMeta> | undefined;
+  if (
+    meta &&
+    typeof meta.minX === 'number' &&
+    typeof meta.maxX === 'number' &&
+    typeof meta.minZ === 'number' &&
+    typeof meta.maxZ === 'number'
+  ) {
+    const cx = Math.max(meta.minX, Math.min(meta.maxX, px));
+    const cz = Math.max(meta.minZ, Math.min(meta.maxZ, pz));
+    return Math.hypot(cx - px, cz - pz);
+  }
   if (meta && typeof meta.centerX === 'number' && typeof meta.centerZ === 'number') {
-    return { x: meta.centerX, z: meta.centerZ };
+    return Math.hypot(meta.centerX - px, meta.centerZ - pz);
   }
   const p = m.absolutePosition;
-  return { x: p.x, z: p.z };
+  return Math.hypot(p.x - px, p.z - pz);
+}
+
+function applySectorLightDist(
+  dist: number,
+  mat: StandardMaterial,
+  sector: SectorId,
+  todGlobal: number,
+  sectorLight = 1,
+) {
+  const band = distanceLightBand(dist);
+  const underground =
+    sector === 'concourse' || sector === 'platform' || sector === 'tunnel' || sector === 'train';
+  const envMul = underground ? 0.98 : todGlobal;
+  const level = SECTOR_BRIGHTNESS[sector] * sectorLight * band * envMul;
+  applyDoomBrightness(mat, level);
 }
 
 function applySectorLight(
@@ -64,20 +90,73 @@ function applySectorLight(
   todGlobal: number,
   sectorLight = 1,
 ) {
-  const dist = Math.hypot(meshX - px, meshZ - pz);
-  const band = distanceLightBand(dist);
-  const underground =
-    sector === 'concourse' || sector === 'platform' || sector === 'tunnel' || sector === 'train';
-  const envMul = underground ? 0.92 : todGlobal;
-  const level = SECTOR_BRIGHTNESS[sector] * sectorLight * band * envMul;
-  applyDoomBrightness(mat, level);
+  applySectorLightDist(Math.hypot(meshX - px, meshZ - pz), mat, sector, todGlobal, sectorLight);
 }
 
-function isLayerVisible(meshLayer: LevelLayer, playerLayer: LevelLayer, inCar: boolean): boolean {
-  if (inCar || playerLayer === 'train') {
+function isMeshVisible(
+  meta: Partial<LevelMeshMeta> | undefined,
+  state: GameState,
+  inCar: boolean,
+): boolean {
+  const meshLayer: LevelLayer = meta?.layer ?? 'street';
+  if (inCar || state.layer === 'train') {
     return meshLayer === 'train';
   }
-  return meshLayer === playerLayer;
+  if (state.layer === 'street') {
+    if (meshLayer === 'street') return true;
+    // Seamless SW pit -> mezzanine transition: render underground mezz while looking into / descending the SW pit.
+    if (
+      meshLayer === 'mezz' &&
+      state.px >= -37 &&
+      state.px <= -10 &&
+      state.pz >= -35 &&
+      state.pz <= -22
+    ) {
+      return true;
+    }
+    return false;
+  }
+  if (state.layer === 'mezz') {
+    if (meshLayer === 'mezz') return true;
+    // Keep subterranean SW tunnel steps visible when near the arrival passage so looking back shows stairs up.
+    if (
+      meshLayer === 'street' &&
+      state.px < -8 &&
+      state.pz < -20 &&
+      (meta?.centerY ?? 0) < -1.0 &&
+      (meta?.centerX ?? 0) < -14 &&
+      (meta?.centerZ ?? 0) < -22
+    ) {
+      return true;
+    }
+    // Seamless mezz -> platform stair transition: show north platform deck & train ahead while descending central stairs.
+    if (
+      meshLayer === 'platform' &&
+      state.pz > -2.5 &&
+      Math.abs(state.px) < 3.0 &&
+      (meta?.minZ ?? -99) >= 4.5
+    ) {
+      return true;
+    }
+    return false;
+  }
+  return meshLayer === state.layer;
+}
+
+function isPropVisible(propLayer: LevelLayer, state: GameState, inCar: boolean): boolean {
+  if (inCar || state.layer === 'train') return propLayer === 'train';
+  if (propLayer === state.layer) return true;
+  if (
+    state.layer === 'street' &&
+    propLayer === 'mezz' &&
+    state.px >= -37 &&
+    state.px <= -10 &&
+    state.pz >= -35 &&
+    state.pz <= -22
+  ) {
+    return true;
+  }
+  return false;
 }
 
 export function createGameScene(canvas: HTMLCanvasElement): GameScene {
@@ -163,16 +242,15 @@ export function createGameScene(canvas: HTMLCanvasElement): GameScene {
 
     const playerSector = inCar ? 'train' : sectorAt(px, pz);
 
-    // Layer-scoped visibility + per-sector Doom distance lighting.
+    // Layer-scoped visibility (with seamless portal overlap) + smooth AABB-distance lighting.
     for (const mesh of world.litMeshes) {
       const meta = mesh.metadata as Partial<LevelMeshMeta> | undefined;
-      const meshLayer: LevelLayer = meta?.layer ?? 'street';
-      const visible = isLayerVisible(meshLayer, state.layer, inCar);
+      const visible = isMeshVisible(meta, state, inCar);
       mesh.isVisible = visible;
       if (!visible || !mesh.material) continue;
       const sector = meta?.sector ?? playerSector;
-      const { x, z } = meshWorldXZ(mesh);
-      applySectorLight(px, pz, mesh.material as StandardMaterial, sector, x, z, tod.global, meta?.sectorLight ?? 1);
+      const dist = meshDistanceXZ(mesh, px, pz);
+      applySectorLightDist(dist, mesh.material as StandardMaterial, sector, tod.global, meta?.sectorLight ?? 1);
     }
 
     const [zw, zh] = SPRITE_SIZES.zombie_a;
@@ -195,7 +273,7 @@ export function createGameScene(canvas: HTMLCanvasElement): GameScene {
     });
 
     world.propBillboards.forEach((p) => {
-      const visible = !testbox && isLayerVisible(p.layer, state.layer, inCar);
+      const visible = !testbox && isPropVisible(p.layer, state, inCar);
       p.mesh.isVisible = visible;
       if (!visible) return;
       const m = p.mesh.material as StandardMaterial;
