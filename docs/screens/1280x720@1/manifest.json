@@ -1,5 +1,5 @@
 {
-  "scenarioId": "testbox",
+  "scenarioId": "areas",
   "viewport": {
     "width": 1280,
     "height": 720,
@@ -7,19 +7,34 @@
   },
   "manifest": [
     {
-      "file": "testbox-steps.png",
-      "area": "steps",
+      "file": "area-street.png",
+      "area": "street",
       "tick": 36
     },
     {
-      "file": "testbox-window.png",
-      "area": "window",
+      "file": "area-plaza.png",
+      "area": "plaza",
       "tick": 33
     },
     {
-      "file": "testbox-court.png",
-      "area": "court",
+      "file": "area-stairs.png",
+      "area": "stairs",
       "tick": 33
+    },
+    {
+      "file": "area-concourse.png",
+      "area": "concourse",
+      "tick": 33
+    },
+    {
+      "file": "area-platform.png",
+      "area": "platform",
+      "tick": 33
+    },
+    {
+      "file": "area-train.png",
+      "area": "train",
+      "tick": 41
     }
   ]
 }
