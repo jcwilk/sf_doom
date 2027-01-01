@@ -5,7 +5,7 @@ import { Color3 } from '@babylonjs/core/Maths/math';
 import type { Scene } from '@babylonjs/core/scene';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { SectorId } from '../render/sectors.ts';
-import type { PropBillboard } from '../world/buildMission16.ts';
+import type { PropBillboard } from '../world/buildFromSectorLevel.ts';
 import { surfaceMaterial, type SurfaceId } from '../world/materials.ts';
 
 const base = import.meta.env.BASE_URL ?? '/sf_doom/';

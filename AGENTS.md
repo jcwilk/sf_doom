@@ -93,6 +93,19 @@ export const myFeature: ScenarioDef = {
 
 Commands: `setSeed`, `teleport`, `input`, `walkTo`, `action`, `tick`, `setTimeOfDay`, `setTrainRideSeconds`, `setTimeScale`, `waitEvent`.
 
+## Level data (DR-12 sectors)
+
+Mission 16 is authored as a **Doom-style sector map** in `levels/mission16.ts` (vertices, sector polygons, things). Runtime code derives linedefs, builds Babylon meshes (`src/level/buildMeshes.ts`), and registers colliders from the same data (`src/level/query.ts`).
+
+Top-down plan (verify layout before 3D capture):
+
+```bash
+npm run map -- mission16
+npm run map -- mission16 --path=mission16_journey   # optional player path from events.jsonl
+```
+
+Outputs `docs/map/mission16.svg` and `docs/map/mission16.png`.
+
 ## Running checks
 
 ```bash

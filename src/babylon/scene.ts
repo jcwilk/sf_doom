@@ -6,8 +6,7 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
-import { buildMission16World } from '../world/buildMission16.ts';
-import { PLATFORM_Z_MIN } from '../world/level16.ts';
+import { buildMission16World } from '../world/buildFromSectorLevel.ts';
 import { pushCircle } from '../world/collision.ts';
 import { spriteTexture } from '../textures/sprites.ts';
 import { makeZombieFrames } from '../textures/sprites.ts';
@@ -183,29 +182,21 @@ export function createGameScene(canvas: HTMLCanvasElement): GameScene {
     }
 
     const inCar = state.mapId === 'bart-car';
-    const onPlatform = state.mapId === '16th-plaza' && pz > PLATFORM_Z_MIN - 2 && pz < 8;
-    const ride = state.trainRiding && inCar;
-    world.trainRoot.setEnabled(true);
-    world.trainRoot.getChildMeshes().forEach((m) => {
-      const ext = m.name === 'trainSide' || m.name === 'trainFront';
-      const interior =
-        m.name.startsWith('car') || m.name === 'carFloor' || m.name === 'carCeil' || m.name.startsWith('carWall');
-      const door = m.name.startsWith('door');
-      if (inCar) m.isVisible = interior || door;
-      else m.isVisible = ext || door;
-    });
-    if (!inCar) {
-      world.trainRoot.position.set(0, -13.5, onPlatform ? -7.2 : -9);
+    for (const mesh of world.litMeshes) {
+      const sec = (mesh.metadata?.sector as SectorId) ?? 'street';
+      const id = mesh.name;
+      if (inCar) {
+        mesh.isVisible = sec === 'train' || id.startsWith('train_car');
+      } else if (id.startsWith('train_car')) {
+        mesh.isVisible = false;
+      } else {
+        mesh.isVisible = true;
+      }
     }
-    world.doorPanels.forEach((d, i) => {
-      d.scaling.x = state.trainDoorsClosed ? 0.15 : 1;
-      d.position.x = (i === 0 ? -1.55 : 1.55) * (state.trainDoorsClosed ? 0.3 : 1);
-    });
-    if (ride && state.trainDoorsClosed) {
-      world.trainRoot.rotation.z = Math.sin(state.trainProgress * 40) * 0.04;
-      world.tunnelLights.forEach((t, i) => {
-        t.position.z = -26 - i * 4 - state.trainProgress * 30;
-      });
+    if (inCar && state.trainRiding && state.trainDoorsClosed) {
+      camera.rotation.z = Math.sin(state.trainProgress * 40) * 0.03;
+    } else {
+      camera.rotation.z = 0;
     }
   }
 

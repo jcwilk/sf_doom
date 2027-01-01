@@ -6,7 +6,7 @@ import * as path from 'path';
 import { fileURLToPath } from 'url';
 import { getScenario } from '../scenarios/registry.ts';
 import type { ScenarioCommand } from '../scenarios/types.ts';
-import { CAPTURE_VIEWS } from '../src/world/level16.ts';
+import { CAPTURE_VIEWS } from '../levels/mission16.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(__dirname, '..');
@@ -131,19 +131,20 @@ const manifest: { file: string; tick?: number; event?: string; area?: string }[]
 
 if (scenarioId === 'areas') {
   for (const [id, view] of Object.entries(CAPTURE_VIEWS)) {
+    const v = view as (typeof CAPTURE_VIEWS)[keyof typeof CAPTURE_VIEWS];
     await page.evaluate(
-      (v) => {
+      (vp) => {
         window.__sfdoom.reset(42);
-        if (v.mapId === 'bart-car') {
+        if ('mapId' in vp && vp.mapId === 'bart-car') {
           window.__sfdoom.teleport('train_car');
-          window.__sfdoom.tick(6);
+          window.__sfdoom.tick(8);
         } else {
-          window.__sfdoom.teleport({ x: v.x, z: v.z, yaw: v.yaw });
+          window.__sfdoom.teleport({ x: vp.x, z: vp.z, yaw: vp.yaw });
         }
         window.__sfdoom.setTimeOfDay(0.42);
         window.__sfdoom.tick(12);
       },
-      view,
+      v,
     );
     await page.waitForTimeout(250);
     const file = `area-${id}.png`;

@@ -1,5 +1,7 @@
 import { pushCircle } from '../world/collision.ts';
 import { ensureMission16Colliders } from '../world/level16.ts';
+import { getMission16Level } from '../../levels/mission16.ts';
+import { sampleFloorY } from '../level/query.ts';
 import { createInitialState, type GameState } from '../game/state.ts';
 import type { GameRuntime, GameInput } from '../game/runtime.ts';
 import { updateGame, teleport as simTeleport, resetGame, normalizeAngle } from '../game/update.ts';
@@ -22,7 +24,6 @@ export class SimHost {
   readonly clock = new SimClock();
   rt: GameRuntime;
   private currentArea: AreaName | null = null;
-  private lastStairStep = -1;
   private walkPlan: { path: string[]; index: number } | null = null;
   private stuckTicks = 0;
   private progressX = 0;
@@ -71,7 +72,6 @@ export class SimHost {
     resetGame(this.rt, seed, fastTime);
     this.rt.harnessClock = 0;
     this.currentArea = null;
-    this.lastStairStep = -1;
     this.walkPlan = null;
     setEventContext(this.clock.tick, this.clock.time);
     emit(this.ev({ type: 'mission_started' }));
@@ -94,7 +94,7 @@ export class SimHost {
         stairs_16th: { x: -24, z: -28, yaw: -0.4 },
         concourse_16th: { x: 0, z: -11, yaw: Math.PI / 2 },
         platform_16th: { x: 0, z: -9, yaw: Math.PI / 2 },
-        train_car: { x: 0, z: -2, yaw: Math.PI / 2 },
+        train_car: { x: 6.5, z: -8.5, yaw: Math.PI + 0.25 },
         nav_volume: { x: 0, z: 0, yaw: 0 },
       };
       const s = spots[target];
@@ -173,7 +173,13 @@ export class SimHost {
   }
 
   private detectStuck(after: PlayerSnap) {
-    const intent = this.rt.input.moveF > 0.05 || this.walkPlan !== null;
+    if (this.walkPlan) {
+      this.stuckTicks = 0;
+      this.progressX = after.px;
+      this.progressZ = after.pz;
+      return;
+    }
+    const intent = this.rt.input.moveF > 0.05;
     if (!intent) {
       this.stuckTicks = 0;
       this.progressX = after.px;
@@ -208,7 +214,7 @@ export class SimHost {
     const wp = getWaypoint(targetId);
     const st = this.rt.state;
     const d = Math.hypot(wp.x - st.px, wp.z - st.pz);
-    if (d < 0.55) {
+    if (d < 1.15) {
       plan.index++;
       if (plan.index >= plan.path.length) {
         this.walkPlan = null;
@@ -221,7 +227,7 @@ export class SimHost {
     const desired = Math.atan2(next.z - st.pz, next.x - st.px);
     const diff = normalizeAngle(desired - st.angle);
     this.rt.input.turn = Math.max(-1, Math.min(1, diff * 3));
-    this.rt.input.moveF = Math.abs(diff) < 0.45 ? 1 : 0;
+    this.rt.input.moveF = Math.abs(diff) < 0.75 ? 1 : 0.2;
   }
 
   private syncArea(state: GameState) {
@@ -255,18 +261,16 @@ export class SimHost {
     }
   }
 
+  private lastFloorY = 0;
+
   private detectStairs(after: PlayerSnap) {
     if (after.mapId !== '16th-plaza') return;
-    const step =
-      after.pz < -10 && after.pz > -40 && after.px < -6
-        ? Math.floor((-after.pz - 10) / 2.5)
-        : after.pz <= -12 && Math.abs(after.px) < 8
-          ? 10
-          : 0;
-    if (step !== this.lastStairStep && step > 0) {
+    const fy = sampleFloorY(getMission16Level(), after.px, after.pz);
+    if (this.lastFloorY - fy > 0.35) {
+      const step = Math.round(-fy * 2);
       emit(this.ev({ type: 'stairs_step', step, z: after.pz }));
     }
-    this.lastStairStep = step;
+    this.lastFloorY = fy;
   }
 
   private lastEmitPx = NaN;

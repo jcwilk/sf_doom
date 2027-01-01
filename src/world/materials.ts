@@ -16,7 +16,8 @@ type SurfaceDef = {
   alpha?: boolean;
 };
 
-const base = import.meta.env.BASE_URL ?? '/sf_doom/';
+const env = (import.meta as ImportMeta & { env?: { BASE_URL?: string } }).env;
+const base = env?.BASE_URL ?? '/sf_doom/';
 const texCache = new Map<string, Texture>();
 const matCache = new Map<string, StandardMaterial>();
 

@@ -65,7 +65,7 @@ export function createInitialState(seed: number, fastTime: boolean): GameState {
     zombies: spawnZombies(),
     collectibles: [
       { id: 'clipper', kind: 'ticket', x: 8, z: 11, taken: false },
-      { id: 'mural', kind: 'photo', x: -9, z: -6, taken: false },
+      { id: 'mural', kind: 'photo', x: -12.4, z: -6, taken: false },
     ],
     trainProgress: 0,
     trainArrived: false,

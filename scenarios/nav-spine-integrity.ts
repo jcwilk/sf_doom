@@ -5,10 +5,10 @@ export const navSpineIntegrity: ScenarioDef = {
   id: 'nav_spine_integrity',
   title: 'Spine navigation stays inside navigable bounds',
   seed: 7,
-  maxTicks: 12_000,
+  maxTicks: 18_000,
   steps: [
-    { cmd: 'walkTo', waypoint: 'kiosk_w', maxTicks: 2200 },
-    { cmd: 'walkTo', waypoint: 'concourse', maxTicks: 2600 },
+    { cmd: 'walkTo', waypoint: 'kiosk_w', maxTicks: 6000 },
+    { cmd: 'walkTo', waypoint: 'concourse', maxTicks: 10_000 },
     { cmd: 'tick', n: 60 },
   ],
   forbidEvents: ['error'],

@@ -18,5 +18,5 @@
     "resolveJsonModule": true,
     "types": ["node"]
   },
-  "include": ["src", "scenarios"]
+  "include": ["src", "scenarios", "levels", "tools"]
 }
