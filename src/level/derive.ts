@@ -20,7 +20,7 @@ function edgeKey(a: number, b: number) {
 
 function defaultWallTex(sector: LevelSectorDef): SurfaceId {
   if (sector.tag === 'street' || sector.tag === 'plaza') return 'bart_entrance_wall';
-  if (sector.tag === 'stairs') return 'stairs_step';
+  if (sector.tag === 'stairs') return 'stairs_riser';
   if (sector.tag === 'concourse' || sector.tag === 'platform') return 'station_wall_tile';
   if (sector.tag === 'tunnel') return 'concrete_station';
   if (sector.tag === 'train') return 'train_interior';
@@ -38,7 +38,7 @@ function wallTex(
   if (slot === 'lowerTex' && other && other.floor > sector.floor + 0.02) {
     if (otherOv?.lowerTex) return otherOv.lowerTex;
     if (otherOv?.middleTex) return otherOv.middleTex;
-    if (other.tag === 'stairs') return 'stairs_step';
+    if (other.tag === 'stairs') return 'stairs_riser';
   }
   if (slot === 'upperTex' && other && (other.ceil < sector.ceil - 0.02 || other.ceilSlope || sector.ceilSlope)) {
     if (otherOv?.upperTex) return otherOv.upperTex;
