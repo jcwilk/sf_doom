@@ -135,7 +135,8 @@ export function installSfDoomHarness(
       setHarnessClock(clock);
     },
     action(name) {
-      for (let i = 0; i < 4; i++) {
+      const pulses = name === 'toggleMap' ? 1 : 4;
+      for (let i = 0; i < pulses; i++) {
         if (name === 'interact') rt.input.interact = true;
         if (name === 'photo') rt.input.photo = true;
         if (name === 'toggleMap') rt.input.mapToggle = true;
