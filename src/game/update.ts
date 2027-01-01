@@ -9,6 +9,7 @@ import type { MapZone } from '../config.ts';
 import { emit } from './events.ts';
 import * as rng from './rng.ts';
 import type { GameRuntime } from './runtime.ts';
+import { stairStepHeight } from '../render/sectors.ts';
 import { createInitialState, resetZombies, zoneFootY, type GameState } from './state.ts';
 
 export function normalizeAngle(a: number) {
@@ -113,13 +114,10 @@ export function updateGame(
 }
 
 function sampleGroundY(state: GameState): number {
-  if (state.pz < -4 && state.px > -12 && state.px < 12) {
-      if (state.pz < -4 && state.pz > -14) {
-      const t = (-state.pz - 4) / 10;
-      return -t * 9.5;
-    }
-    if (state.pz <= -14) return -9.35;
+  if (state.pz < -4 && state.pz > -14 && Math.abs(state.px) < 9) {
+    return stairStepHeight(state.pz);
   }
+  if (state.pz <= -14) return -9.35;
   return 0;
 }
 

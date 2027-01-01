@@ -9,6 +9,10 @@ import {
   startMissionEvents,
 } from './debug/sfdoomHarness.ts';
 import type { GameRuntime } from './game/runtime.ts';
+import { buildPalette256, quantizeWebGLFrame } from './render/palette.ts';
+
+const gamePalette = buildPalette256();
+let quantizedView: HTMLCanvasElement | null = null;
 
 const params = new URLSearchParams(location.search);
 const fastTime = params.has('fasttime') || params.has('fastTime');
@@ -127,10 +131,16 @@ function clamp(v: number, lo: number, hi: number) {
   return Math.max(lo, Math.min(hi, v));
 }
 
+export function renderAndPaint() {
+  gs.scene.render();
+  quantizedView = quantizeWebGLFrame(gameCanvas, gamePalette, true);
+  paintFrame();
+}
+
 function paintFrame() {
   const state = rt.state;
-  if (!state.transitMapOpen) {
-    hctx.drawImage(gameCanvas, 0, 0, VIEW_W, VIEW_H);
+  if (!state.transitMapOpen && quantizedView) {
+    hctx.drawImage(quantizedView, 0, 0, VIEW_W, VIEW_H);
   } else {
     hctx.fillStyle = '#000';
     hctx.fillRect(0, 0, VIEW_W, VIEW_H);
@@ -155,8 +165,7 @@ function frameLoop(now: number) {
   if (wasPhoto && !rt.input.photo) rt.input.photo = false;
   if (wasMap && !rt.input.mapToggle) rt.input.mapToggle = false;
 
-  gs.scene.render();
-  paintFrame();
+  renderAndPaint();
   requestAnimationFrame(frameLoop);
 }
 
@@ -168,7 +177,7 @@ declare global {
   }
 }
 
-window.__sfdoom = installSfDoomHarness(rt, gs, paintFrame, {
+window.__sfdoom = installSfDoomHarness(rt, gs, renderAndPaint, {
   hudCanvas,
   frame,
   dismissStart: dismissStartOverlay,

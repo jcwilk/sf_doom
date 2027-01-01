@@ -98,7 +98,7 @@ export function bootHarnessState(seed: number, fastTime: boolean): GameRuntime {
 export function installSfDoomHarness(
   rt: GameRuntime,
   gs: GameScene,
-  onPaint: () => void,
+  renderAndPaint: () => void,
   dom: {
     hudCanvas: HTMLCanvasElement;
     frame: HTMLElement;
@@ -150,8 +150,7 @@ export function installSfDoomHarness(
         rt.state.phase = 'train';
       }
       gs.syncFromState(rt.state);
-      gs.scene.render();
-      onPaint();
+      renderAndPaint();
     },
     setTimeScale(scale: number) {
       rt.timeScale = Math.max(0, scale);
@@ -160,6 +159,7 @@ export function installSfDoomHarness(
       rt.state.timeOfDay = ((t % 1) + 1) % 1;
       rt.lastTodBucket = Math.floor(rt.state.timeOfDay * 24);
       gs.syncFromState(rt.state);
+      renderAndPaint();
     },
     setTrainRideSeconds(sec: number) {
       rt.trainRideSeconds = Math.max(0.5, sec);
@@ -168,8 +168,7 @@ export function installSfDoomHarness(
       updateGame(rt, dtSeconds, gs.pushPlayer);
       rt.harnessClock += dtSeconds * 1000;
       gs.syncFromState(rt.state);
-      gs.scene.render();
-      onPaint();
+      renderAndPaint();
     },
     advanceHarnessClock(sec: number) {
       setHarnessClock(rt, rt.harnessClock + sec * 1000);
@@ -182,8 +181,7 @@ export function installSfDoomHarness(
         if (name === 'toggleMap') rt.input.mapToggle = true;
         updateGame(rt, 1 / 60, gs.pushPlayer);
         gs.syncFromState(rt.state);
-        gs.scene.render();
-        onPaint();
+        renderAndPaint();
       }
     },
     setInput(partial) {
@@ -196,7 +194,7 @@ export function installSfDoomHarness(
     setMessage(text: string, seconds = 4) {
       rt.state.message = text;
       rt.state.messageUntil = seconds;
-      onPaint();
+      renderAndPaint();
     },
     waitForEvent(event, timeoutMs = 5000) {
       if (getEvents().includes(event)) return Promise.resolve(true);

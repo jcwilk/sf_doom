@@ -95,6 +95,41 @@ export function makeZombieFrames(scene: Scene): Texture[] {
   return frames;
 }
 
+export function makePropTextures(scene: Scene) {
+  const trash = new DynamicTexture('propTrash', { width: 16, height: 20 }, scene, false);
+  const tc = trash.getContext() as CanvasRenderingContext2D;
+  tc.fillStyle = '#283038';
+  tc.fillRect(4, 8, 8, 12);
+  tc.fillStyle = '#404850';
+  tc.fillRect(3, 6, 10, 3);
+  trash.update(false);
+  trash.updateSamplingMode(Texture.NEAREST_NEAREST);
+
+  const news = new DynamicTexture('propNews', { width: 18, height: 24 }, scene, false);
+  const nc = news.getContext() as CanvasRenderingContext2D;
+  nc.fillStyle = '#304858';
+  nc.fillRect(2, 4, 14, 16);
+  nc.fillStyle = '#c04038';
+  nc.fillRect(3, 5, 12, 5);
+  nc.fillStyle = '#e8e0c8';
+  nc.fillRect(4, 12, 10, 6);
+  news.update(false);
+  news.updateSamplingMode(Texture.NEAREST_NEAREST);
+
+  const sign = new DynamicTexture('propSign', { width: 20, height: 28 }, scene, false);
+  const sc = sign.getContext() as CanvasRenderingContext2D;
+  sc.fillStyle = '#485060';
+  sc.fillRect(8, 18, 4, 10);
+  sc.fillStyle = '#b83838';
+  sc.fillRect(2, 2, 16, 14);
+  sc.fillStyle = '#f0e8c0';
+  sc.fillRect(4, 5, 12, 6);
+  sign.update(false);
+  sign.updateSamplingMode(Texture.NEAREST_NEAREST);
+
+  return { trash, news, sign };
+}
+
 export function makeClipperTexture(scene: Scene) {
   const tex = new DynamicTexture('clipper', { width: 24, height: 16 }, scene, false);
   const ctx = tex.getContext() as CanvasRenderingContext2D;
