@@ -69,6 +69,7 @@ export interface SfDoomApi {
   reset: (seed?: number) => void;
   load: (scenarioName: string | ScenarioDef) => ScenarioRunSummary;
   dismissStart: () => void;
+  setAutoLoop: (enabled: boolean) => void;
   teleport: (
     target: AreaName | MapZone | { x: number; z: number; yaw?: number; layer?: import('../level/layers.ts').LevelLayer },
     x?: number,
@@ -76,15 +77,18 @@ export interface SfDoomApi {
     angle?: number,
   ) => void;
   walkTo: (waypointId: string) => void;
+  isWalkingActive: () => boolean;
   setTimeScale: (scale: number) => void;
   setTimeOfDay: (t: number) => void;
   setTrainRideSeconds: (sec: number) => void;
   tick: (nOrDt: number) => void;
+  tickWalk: (maxTicks: number) => boolean;
   runUntil: (predicate: (events: readonly SimEvent[]) => boolean, maxTicks: number) => boolean;
   advanceHarnessClock: (sec: number) => void;
   action: (name: 'interact' | 'photo' | 'toggleMap') => void;
   setInput: (partial: Partial<GameRuntime['input']>) => void;
   setAngle: (rad: number) => void;
+  setYaw: (rad: number) => void;
   setMessage: (text: string, seconds?: number) => void;
   expectEvent: (type: SimEventType) => boolean;
   waitForEvent: (event: GameEventName, timeoutMs?: number) => Promise<boolean>;
@@ -115,6 +119,7 @@ export function installSfDoomHarness(
     hudCanvas: HTMLCanvasElement;
     frame: HTMLElement;
     dismissStart: () => void;
+    setAutoLoop?: (enabled: boolean) => void;
   },
 ): SfDoomApi {
   const syncRender = () => {
@@ -201,6 +206,9 @@ export function installSfDoomHarness(
     dismissStart() {
       dom.dismissStart();
     },
+    setAutoLoop(enabled: boolean) {
+      dom.setAutoLoop?.(enabled);
+    },
     teleport(target, x?, y?, angle = 0) {
       if (typeof target === 'object' && target !== null && 'x' in target) {
         host.teleportAreaOrPos(target);
@@ -225,6 +233,9 @@ export function installSfDoomHarness(
     walkTo(waypointId: string) {
       host.walkTo(waypointId);
     },
+    isWalkingActive() {
+      return host.isWalkingActive();
+    },
     setTimeScale(scale: number) {
       host.setTimeScale(scale);
     },
@@ -244,6 +255,17 @@ export function installSfDoomHarness(
       }
       syncRender();
     },
+    tickWalk(maxTicks: number) {
+      for (let i = 0; i < maxTicks; i++) {
+        if (!host.isWalkingActive()) {
+          syncRender();
+          return false;
+        }
+        host.tickOnce();
+      }
+      syncRender();
+      return host.isWalkingActive();
+    },
     runUntil(predicate, maxTicks) {
       const ok = host.runUntil(predicate, maxTicks);
       syncRender();
@@ -261,6 +283,10 @@ export function installSfDoomHarness(
       host.setInput(partial);
     },
     setAngle(rad: number) {
+      host.rt.state.angle = rad;
+      syncRender();
+    },
+    setYaw(rad: number) {
       host.rt.state.angle = rad;
       syncRender();
     },

@@ -4,5 +4,5 @@ import * as path from 'path';
 export function playtestArtifactRoot(): string {
   const env = process.env.PLAYTEST_ARTIFACT_DIR;
   if (env) return path.isAbsolute(env) ? env : path.join(process.cwd(), env);
-  return '/opt/cursor/artifacts/sf-doom-playtest';
+  return path.join(process.cwd(), 'out', 'playtest');
 }

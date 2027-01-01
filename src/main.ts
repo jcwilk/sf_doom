@@ -159,20 +159,24 @@ function paintFrame() {
   });
 }
 
+let autoLoop = true;
+
 function frameLoop(now: number) {
   const wallDt = Math.min(0.05, (now - lastT) / 1000);
   lastT = now;
   fpsSmoothed = fpsSmoothed * 0.9 + (1 / wallDt) * 0.1;
-  syncInput();
+  if (autoLoop) {
+    syncInput();
 
-  simAccumulator += wallDt;
-  while (simAccumulator >= SIM_DT) {
-    host.tickOnce();
-    simAccumulator -= SIM_DT;
+    simAccumulator += wallDt;
+    while (simAccumulator >= SIM_DT) {
+      host.tickOnce();
+      simAccumulator -= SIM_DT;
+    }
+    gs.syncFromState(host.rt.state);
+
+    renderAndPaint();
   }
-  gs.syncFromState(host.rt.state);
-
-  renderAndPaint();
   requestAnimationFrame(frameLoop);
 }
 
@@ -193,6 +197,9 @@ const api = installSfDoomHarness(host, gs, renderAndPaint, {
   hudCanvas,
   frame,
   dismissStart: dismissStartOverlay,
+  setAutoLoop: (enabled: boolean) => {
+    autoLoop = enabled;
+  },
 });
 window.__sfdoom = api;
 
