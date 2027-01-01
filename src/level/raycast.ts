@@ -1,7 +1,6 @@
-import { activeLayerAtFloor } from './layers.ts';
+import type { LevelLayer } from './layers.ts';
 import type { BuiltLevel, DerivedLine } from './types.ts';
 import { allLines } from './types.ts';
-import { sampleFloorY } from './query.ts';
 
 function raySegHit(
   ox: number,
@@ -23,37 +22,20 @@ function raySegHit(
   return t;
 }
 
-function linesForPlayer(level: BuiltLevel, px: number, pz: number, yaw: number): DerivedLine[] {
-  const floor = sampleFloorY(level, px, pz);
-  const layer = activeLayerAtFloor(floor);
-  const pool = level.linesByLayer[layer];
-  const fx = Math.cos(yaw);
-  const fz = Math.sin(yaw);
-  return pool.filter((l) => {
-    if (!l.blocking) return false;
-    const mx = (l.x1 + l.x2) / 2;
-    const mz = (l.z1 + l.z2) / 2;
-    const walkFloor = sampleFloorY(level, mx, mz);
-    const frontFloor = level.map.sectors[l.front.sectorIndex]!.floor;
-    if (Math.abs(walkFloor - frontFloor) > 0.12) return false;
-  void fx;
-  void fz;
-    return true;
-  });
-}
-
-/** Distance along view ray to nearest blocking wall at player floor (meters), or null if none within maxDist. */
+/** Distance along view ray to nearest blocking wall on `layer` (meters), or null if none within maxDist. */
 export function nearestBlockingWallDistance(
   level: BuiltLevel,
   px: number,
   pz: number,
   yaw: number,
   maxDist = 80,
+  layer: LevelLayer = 'street',
 ): number | null {
   const fx = Math.cos(yaw);
   const fz = Math.sin(yaw);
   let best: number | null = null;
-  for (const l of linesForPlayer(level, px, pz, yaw)) {
+  for (const l of level.linesByLayer[layer]) {
+    if (!l.blocking) continue;
     const t = raySegHit(px, pz, fx, fz, l.x1, l.z1, l.x2, l.z2);
     if (t === null || t > maxDist) continue;
     if (best === null || t < best) best = t;
@@ -67,8 +49,9 @@ export function assertCaptureClearance(
   pz: number,
   yaw: number,
   minMeters = 2,
+  layer: LevelLayer = 'street',
 ): { ok: true } | { ok: false; distance: number } {
-  const d = nearestBlockingWallDistance(level, px, pz, yaw);
+  const d = nearestBlockingWallDistance(level, px, pz, yaw, 80, layer);
   if (d !== null && d < minMeters) return { ok: false, distance: d };
   return { ok: true };
 }

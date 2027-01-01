@@ -1,4 +1,5 @@
 import { Color3 } from '@babylonjs/core/Maths/math';
+import { Material } from '@babylonjs/core/Materials/material';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { Scene } from '@babylonjs/core/scene';
@@ -11,55 +12,72 @@ export type SurfaceId = keyof typeof table;
 type SurfaceDef = {
   file: string;
   tint: [number, number, number];
-  procedural?: string;
   flat?: boolean;
   tileable?: boolean;
   alpha?: boolean;
   metersPerTile?: number;
+  worldWidth?: number;
+  worldHeight?: number;
   facade?: boolean;
 };
 
 const env = (import.meta as ImportMeta & { env?: { BASE_URL?: string } }).env;
 const base = env?.BASE_URL ?? '/sf_doom/';
-const texCache = new Map<string, Texture>();
-const matCache = new Map<string, StandardMaterial>();
+const texCache = new WeakMap<Scene, Map<string, Texture>>();
+const matCache = new WeakMap<Scene, Map<string, StandardMaterial>>();
 
-const DEFAULT_TILE_M = 2;
-const FACADE_HEIGHT_M = 4;
-const FACADE_WIDTH_M = 8;
+const DEFAULT_WORLD_M = 2;
 
-function loadTex(
-  scene: Scene,
-  file: string,
-  name: string,
-  opts: { tileable?: boolean; alpha?: boolean; facade?: boolean },
-): Texture {
-  const path = `${base}assets/sf/${file}`;
-  const hit = texCache.get(path);
-  if (hit) return hit;
-  const tex = new Texture(path, scene, false, true, Texture.NEAREST_SAMPLINGMODE);
-  tex.name = name;
-  if (opts.facade) {
-    tex.wrapU = Texture.WRAP_ADDRESSMODE;
-    tex.wrapV = Texture.CLAMP_ADDRESSMODE;
-  } else if (opts.tileable) {
-    tex.wrapU = Texture.WRAP_ADDRESSMODE;
-    tex.wrapV = Texture.WRAP_ADDRESSMODE;
-  } else {
-    tex.wrapU = Texture.CLAMP_ADDRESSMODE;
-    tex.wrapV = Texture.CLAMP_ADDRESSMODE;
+function sceneTexMap(scene: Scene): Map<string, Texture> {
+  let m = texCache.get(scene);
+  if (!m) {
+    m = new Map();
+    texCache.set(scene, m);
   }
+  return m;
+}
+
+function sceneMatMap(scene: Scene): Map<string, StandardMaterial> {
+  let m = matCache.get(scene);
+  if (!m) {
+    m = new Map();
+    matCache.set(scene, m);
+  }
+  return m;
+}
+
+function loadTex(scene: Scene, file: string, name: string, alpha?: boolean): Texture {
+  const path = `${base}assets/sf/${file}`;
+  const cache = sceneTexMap(scene);
+  const hit = cache.get(path);
+  if (hit) return hit;
+
+  // All world textures use WRAP + NEAREST (no mipmaps) for crisp Doom pixel look without grazing-angle banding.
+  const tex = new Texture(path, scene, true, true, Texture.NEAREST_SAMPLINGMODE);
+  tex.name = name;
+  tex.wrapU = Texture.WRAP_ADDRESSMODE;
+  tex.wrapV = Texture.WRAP_ADDRESSMODE;
   tex.uScale = 1;
   tex.vScale = 1;
-  tex.hasAlpha = !!opts.alpha;
-  texCache.set(path, tex);
+  tex.hasAlpha = !!alpha;
+  cache.set(path, tex);
   return tex;
 }
 
-export function metersPerTile(surface: string): number {
-  if (!(surface in table)) return DEFAULT_TILE_M;
+export function surfaceWorldWidth(surface: string): number {
+  if (!(surface in table)) return DEFAULT_WORLD_M;
   const def = table[surface as SurfaceId] as SurfaceDef;
-  return def.metersPerTile ?? (def.tileable ? DEFAULT_TILE_M : FACADE_WIDTH_M);
+  return def.worldWidth ?? def.metersPerTile ?? DEFAULT_WORLD_M;
+}
+
+export function surfaceWorldHeight(surface: string): number {
+  if (!(surface in table)) return DEFAULT_WORLD_M;
+  const def = table[surface as SurfaceId] as SurfaceDef;
+  return def.worldHeight ?? def.metersPerTile ?? DEFAULT_WORLD_M;
+}
+
+export function metersPerTile(surface: string): number {
+  return surfaceWorldWidth(surface);
 }
 
 export function isFacadeSurface(surface: string): boolean {
@@ -68,9 +86,10 @@ export function isFacadeSurface(surface: string): boolean {
   return !!def.facade || surface.startsWith('facade_');
 }
 
-export function facadeVisualHeightM(surface: string): number {
-  void surface;
-  return FACADE_HEIGHT_M;
+export function isAlphaSurface(surface: string): boolean {
+  if (!(surface in table)) return false;
+  const def = table[surface as SurfaceId] as SurfaceDef;
+  return !!def.alpha;
 }
 
 function warnTextureMissing(surface: string) {
@@ -93,49 +112,52 @@ export function surfaceMaterial(
   surface: SurfaceId | string,
   sector: SectorId,
   name?: string,
-  opts?: { vertexUv?: boolean; facade?: boolean },
+  opts?: { doubleSided?: boolean; lightGroup?: string },
 ): StandardMaterial {
-  const vertexUv = opts?.vertexUv ?? true;
-  const facade = opts?.facade ?? isFacadeSurface(surface);
-  const key = `${surface}:${sector}:${vertexUv}:${facade}`;
-  const cached = matCache.get(key);
+  const doubleSided = opts?.doubleSided ?? false;
+  const group = opts?.lightGroup ?? sector;
+  const key = `${surface}:${sector}:${group}:${doubleSided ? '2s' : '1s'}`;
+  const cache = sceneMatMap(scene);
+  const cached = cache.get(key);
   if (cached) return cached;
 
-  const matName = name ?? `surf_${surface}`;
+  const matName = name ?? `surf_${surface}_${group}`;
   const mat = new StandardMaterial(matName, scene);
+  // Babylon StandardMaterial with disableLighting=true computes:
+  //   finalColor = clamp(emissiveColor, 0, 1) * diffuseTexture.rgb
+  // So we attach the texture ONLY to diffuseTexture (never emissiveTexture, which adds instead of multiplies).
   mat.disableLighting = true;
   mat.specularColor = Color3.Black();
   mat.diffuseColor = Color3.Black();
+  mat.ambientColor = Color3.Black();
+  mat.emissiveColor = new Color3(1, 1, 1);
+  mat.backFaceCulling = !doubleSided;
   mat.metadata = { sector, surface };
 
   if (!(surface in table)) {
     warnTextureMissing(surface);
     mat.emissiveColor = new Color3(0.45, 0.45, 0.48);
-    matCache.set(key, mat);
+    cache.set(key, mat);
     return mat;
   }
 
   const def = table[surface as SurfaceId] as SurfaceDef;
-  mat.emissiveColor = new Color3(1, 1, 1);
   mat.metadata = { sector, surface, baseTint: def.tint };
 
   if (def.flat) {
-    matCache.set(key, mat);
+    cache.set(key, mat);
     return mat;
   }
 
-  const tex = loadTex(scene, def.file, matName, {
-    tileable: def.tileable && !facade,
-    alpha: def.alpha,
-    facade,
-  });
-  mat.emissiveTexture = tex;
+  const tex = loadTex(scene, def.file, matName, def.alpha);
   mat.diffuseTexture = tex;
   if (def.alpha) {
     mat.useAlphaFromDiffuseTexture = true;
+    mat.transparencyMode = Material.MATERIAL_ALPHATEST;
+    mat.alphaCutOff = 0.5;
     mat.backFaceCulling = false;
   }
-  matCache.set(key, mat);
+  cache.set(key, mat);
   return mat;
 }
 

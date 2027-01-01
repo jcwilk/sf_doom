@@ -1,6 +1,6 @@
 import type { Aabb } from '../world/collision.ts';
-import type { BuiltLevel } from './types.ts';
-import { allLines } from './types.ts';
+import type { BuiltLevel, LevelPortal } from './types.ts';
+import { LEVEL_LAYERS, type LevelLayer } from './layers.ts';
 
 function pointInPoly(px: number, pz: number, verts: number[], vertices: { x: number; z: number }[]) {
   let inside = false;
@@ -16,33 +16,36 @@ function pointInPoly(px: number, pz: number, verts: number[], vertices: { x: num
   return inside;
 }
 
-function sectorCentroid(level: BuiltLevel, si: number) {
-  const s = level.map.sectors[si]!;
-  let x = 0;
-  let z = 0;
-  for (const vi of s.vertexIndices) {
-    x += level.map.vertices[vi]!.x;
-    z += level.map.vertices[vi]!.z;
-  }
-  const n = s.vertexIndices.length;
-  return { x: x / n, z: z / n };
-}
+export const STEP_HEIGHT_MAX = 0.65;
 
-export const STEP_HEIGHT_MAX = 0.62;
-
-export function sectorsAtPoint(level: BuiltLevel, px: number, pz: number): number[] {
+export function sectorsAtPoint(
+  level: BuiltLevel,
+  px: number,
+  pz: number,
+  layer?: LevelLayer,
+): number[] {
   const out: number[] = [];
   const { map } = level;
   for (let si = 0; si < map.sectors.length; si++) {
     const s = map.sectors[si]!;
+    if (layer && s.layer !== layer) continue;
     if (pointInPoly(px, pz, s.vertexIndices, map.vertices)) out.push(si);
   }
   return out;
 }
 
-export function sampleFloorY(level: BuiltLevel, px: number, pz: number): number {
-  const hits = sectorsAtPoint(level, px, pz);
-  if (!hits.length) return 0;
+export function sampleFloorY(
+  level: BuiltLevel,
+  px: number,
+  pz: number,
+  layer?: LevelLayer,
+): number {
+  const hits = sectorsAtPoint(level, px, pz, layer);
+  if (!hits.length) {
+    if (layer === 'mezz') return -8;
+    if (layer === 'platform' || layer === 'train') return -13.5;
+    return 0;
+  }
   let best = -Infinity;
   for (const si of hits) {
     const s = level.map.sectors[si]!;
@@ -52,46 +55,75 @@ export function sampleFloorY(level: BuiltLevel, px: number, pz: number): number 
   return best > -Infinity ? best : 0;
 }
 
-export function buildSectorColliders(level: BuiltLevel): Aabb[] {
-  const boxes: Aabb[] = [];
-  const thick = 0.45;
-  for (const l of allLines(level)) {
-    if (!l.blocking) continue;
-    const mx = (l.x1 + l.x2) / 2;
-    const mz = (l.z1 + l.z2) / 2;
-    const walkFloor = sampleFloorY(level, mx, mz);
-    const frontFloor = level.map.sectors[l.front.sectorIndex]!.floor;
-    if (Math.abs(walkFloor - frontFloor) > 0.08) continue;
-
-    const c = sectorCentroid(level, l.front.sectorIndex);
-    const dx = l.x2 - l.x1;
-    const dz = l.z2 - l.z1;
-    const len = Math.hypot(dx, dz) || 1;
-    let nx = -dz / len;
-    let nz = dx / len;
-    if (nx * (c.x - mx) + nz * (c.z - mz) < 0) {
-      nx = -nx;
-      nz = -nz;
+export function findPortalTransition(
+  level: BuiltLevel,
+  currentLayer: LevelLayer,
+  px: number,
+  pz: number,
+): LevelPortal | null {
+  for (const p of level.map.portals ?? []) {
+    if (p.fromLayer !== currentLayer) continue;
+    if (px >= p.minX && px <= p.maxX && pz >= p.minZ && pz <= p.maxZ) {
+      return p;
     }
-    const offX = nx * thick;
-    const offZ = nz * thick;
-    const minX = Math.min(l.x1, l.x2, l.x1 + offX, l.x2 + offX);
-    const maxX = Math.max(l.x1, l.x2, l.x1 + offX, l.x2 + offX);
-    const minZ = Math.min(l.z1, l.z2, l.z1 + offZ, l.z2 + offZ);
-    const maxZ = Math.max(l.z1, l.z2, l.z1 + offZ, l.z2 + offZ);
-    boxes.push({ minX, maxX, minZ, maxZ });
+  }
+  return null;
+}
+
+export function buildSectorCollidersByLayer(level: BuiltLevel): Record<LevelLayer, Aabb[]> {
+  const byLayer: Record<LevelLayer, Aabb[]> = {
+    street: [],
+    mezz: [],
+    platform: [],
+    train: [],
+  };
+  const halfThick = 0.08;
+  for (const layer of LEVEL_LAYERS) {
+    const boxes = byLayer[layer];
+    for (const l of level.linesByLayer[layer]) {
+      if (!l.blocking) continue;
+      const dx = l.x2 - l.x1;
+      const dz = l.z2 - l.z1;
+      const len = Math.hypot(dx, dz);
+      if (len < 1e-4) continue;
+      // Push collider strip slightly into the solid/blocked side (opposite of front inward normal)
+      // for 1-sided lines, or centered for 2-sided blocking lines.
+      const nx = -dz / len;
+      const nz = dx / len;
+      if (!l.back) {
+        const offX = -nx * (halfThick * 2);
+        const offZ = -nz * (halfThick * 2);
+        boxes.push({
+          minX: Math.min(l.x1, l.x2, l.x1 + offX, l.x2 + offX),
+          maxX: Math.max(l.x1, l.x2, l.x1 + offX, l.x2 + offX),
+          minZ: Math.min(l.z1, l.z2, l.z1 + offZ, l.z2 + offZ),
+          maxZ: Math.max(l.z1, l.z2, l.z1 + offZ, l.z2 + offZ),
+        });
+      } else {
+        boxes.push({
+          minX: Math.min(l.x1, l.x2) - halfThick,
+          maxX: Math.max(l.x1, l.x2) + halfThick,
+          minZ: Math.min(l.z1, l.z2) - halfThick,
+          maxZ: Math.max(l.z1, l.z2) + halfThick,
+        });
+      }
+    }
   }
   if (level.map.id === 'testbox') {
-    const m = 0.55;
-    boxes.push({ minX: -m, maxX: 21 + m, minZ: -m, maxZ: 0 });
-    boxes.push({ minX: -m, maxX: 21 + m, minZ: 20, maxZ: 20 + m });
-    boxes.push({ minX: -m, maxX: 0, minZ: -m, maxZ: 20 + m });
-    boxes.push({ minX: 21, maxX: 21 + m, minZ: -m, maxZ: 20 + m });
+    const m = 0.5;
+    byLayer.street.push({ minX: -m, maxX: 21 + m, minZ: -m, maxZ: 0 });
+    byLayer.street.push({ minX: -m, maxX: 21 + m, minZ: 25, maxZ: 25 + m });
+    byLayer.street.push({ minX: -m, maxX: 0, minZ: -m, maxZ: 25 + m });
+    byLayer.street.push({ minX: 20, maxX: 21 + m, minZ: -m, maxZ: 25 + m });
   } else {
-    boxes.push({ minX: -52, maxX: 52, minZ: 82, maxZ: 84 });
-    boxes.push({ minX: -52, maxX: 52, minZ: -84, maxZ: -82 });
-    boxes.push({ minX: -52, maxX: -50, minZ: -82, maxZ: 82 });
-    boxes.push({ minX: 50, maxX: 52, minZ: -82, maxZ: 82 });
+    byLayer.street.push({ minX: -62, maxX: 62, minZ: 60, maxZ: 62 });
+    byLayer.street.push({ minX: -62, maxX: 62, minZ: -62, maxZ: -60 });
+    byLayer.street.push({ minX: -62, maxX: -60, minZ: -62, maxZ: 62 });
+    byLayer.street.push({ minX: 60, maxX: 62, minZ: -62, maxZ: 62 });
   }
-  return boxes;
+  return byLayer;
+}
+
+export function buildSectorColliders(level: BuiltLevel): Aabb[] {
+  return buildSectorCollidersByLayer(level).street;
 }

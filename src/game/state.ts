@@ -1,8 +1,8 @@
 import type { MapZone } from '../config.ts';
 import { PLAYER_HEIGHT } from '../config.ts';
 import * as rng from './rng.ts';
-import { isTestboxLevel } from '../../levels/registry.ts';
-import { getActiveLevel } from '../../levels/registry.ts';
+import { isTestboxLevel, getActiveLevel } from '../../levels/registry.ts';
+import type { LevelLayer } from '../level/layers.ts';
 
 export type Phase = 'explore' | 'train' | 'missionComplete';
 
@@ -28,6 +28,7 @@ export interface Collectible {
 
 export interface GameState {
   mapId: MapZone;
+  layer: LevelLayer;
   px: number;
   pz: number;
   angle: number;
@@ -70,6 +71,7 @@ export function createInitialState(seed: number, fastTime: boolean): GameState {
   rng.setSeed(seed);
   const state: GameState = {
     mapId: '16th-plaza',
+    layer: 'street',
     px: -11,
     pz: 22,
     angle: -Math.PI / 2,

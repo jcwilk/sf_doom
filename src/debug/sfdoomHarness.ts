@@ -69,7 +69,12 @@ export interface SfDoomApi {
   reset: (seed?: number) => void;
   load: (scenarioName: string | ScenarioDef) => ScenarioRunSummary;
   dismissStart: () => void;
-  teleport: (target: AreaName | MapZone | { x: number; z: number; yaw?: number }, x?: number, y?: number, angle?: number) => void;
+  teleport: (
+    target: AreaName | MapZone | { x: number; z: number; yaw?: number; layer?: import('../level/layers.ts').LevelLayer },
+    x?: number,
+    y?: number,
+    angle?: number,
+  ) => void;
   walkTo: (waypointId: string) => void;
   setTimeScale: (scale: number) => void;
   setTimeOfDay: (t: number) => void;

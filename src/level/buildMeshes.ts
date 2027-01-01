@@ -1,18 +1,16 @@
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { Scene } from '@babylonjs/core/scene';
 import earcut from 'earcut';
-import type { BuiltLevel, DerivedLine, DerivedSide } from './types.ts';
-import { LEVEL_LAYERS } from './layers.ts';
+import type { BuiltLevel, DerivedLine, DerivedSide, LevelSectorDef } from './types.ts';
+import { LEVEL_LAYERS, type LevelLayer } from './layers.ts';
 import {
-  facadeVisualHeightM,
-  isFacadeSurface,
-  metersPerTile,
+  isAlphaSurface,
   surfaceMaterial,
+  surfaceWorldHeight,
+  surfaceWorldWidth,
 } from '../world/materials.ts';
 import type { SectorId } from '../render/sectors.ts';
-import type { SectorWallOverride } from './types.ts';
 
 function sectorIdFromTag(tag: string): SectorId {
   if (tag === 'plaza') return 'plaza';
@@ -24,144 +22,161 @@ function sectorIdFromTag(tag: string): SectorId {
   return 'street';
 }
 
-function tagSector(mesh: Mesh, tag: string) {
-  const sector = sectorIdFromTag(tag);
-  mesh.metadata = { ...(mesh.metadata ?? {}), sector };
+export interface LevelMeshMeta {
+  sector: SectorId;
+  layer: LevelLayer;
+  sectorLight: number;
+  centerX: number;
+  centerY: number;
+  centerZ: number;
+}
+
+function attachMeta(
+  mesh: Mesh,
+  sec: LevelSectorDef,
+  cx: number,
+  cy: number,
+  cz: number,
+): SectorId {
+  const sector = sectorIdFromTag(sec.tag);
+  mesh.metadata = {
+    sector,
+    layer: sec.layer,
+    sectorLight: sec.light,
+    centerX: cx,
+    centerY: cy,
+    centerZ: cz,
+  } satisfies LevelMeshMeta;
   return sector;
 }
 
-function triangulateXZ(map: BuiltLevel, vertexIndices: number[]): number[] {
+function triangulateXZ(level: BuiltLevel, vertexIndices: number[]): number[] {
   const flat: number[] = [];
   for (const vi of vertexIndices) {
-    const v = map.map.vertices[vi]!;
+    const v = level.map.vertices[vi]!;
     flat.push(v.x, v.z);
   }
   return earcut(flat);
 }
 
-function sectorCentroid(level: BuiltLevel, si: number) {
-  const s = level.map.sectors[si]!;
-  let x = 0;
-  let z = 0;
-  for (const vi of s.vertexIndices) {
-    x += level.map.vertices[vi]!.x;
-    z += level.map.vertices[vi]!.z;
-  }
-  const n = s.vertexIndices.length;
-  return { x: x / n, z: z / n };
-}
+type PegMode = 'lower' | 'upper' | 'middle' | 'fit';
 
-function appendQuad(
-  positions: number[],
-  indices: number[],
-  uvs: number[],
-  nx: number,
-  nz: number,
-  a: [number, number, number],
-  b: [number, number, number],
-  c: [number, number, number],
-  d: [number, number, number],
-  uv: [[number, number], [number, number], [number, number], [number, number]],
-) {
-  const base = positions.length / 3;
-  const pts = [a, b, c, d];
-  for (let i = 0; i < 4; i++) {
-    positions.push(pts[i]![0], pts[i]![1], pts[i]![2]);
-    uvs.push(uv[i]![0], uv[i]![1]);
-  }
-  const cx = (a[0] + b[0] + c[0] + d[0]) / 4;
-  const cz = (a[2] + b[2] + c[2] + d[2]) / 4;
-  const towards = nx * cx + nz * cz;
-  if (towards > 0) {
-    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
-  } else {
-    indices.push(base, base + 3, base + 2, base, base + 2, base + 1);
-  }
-}
-
-function wallUvSpan(
+function computeWallUVs(
   tex: string,
-  len: number,
+  uStart: number,
+  segLen: number,
   y0: number,
   y1: number,
+  peg: PegMode,
   uOff: number,
   vOff: number,
-): { u: [number, number, number, number]; v: [number, number, number, number] } {
-  const facade = isFacadeSurface(tex);
-  const mptU = facade ? 8 : metersPerTile(tex);
-  const mptV = facade ? facadeVisualHeightM(tex) : metersPerTile(tex);
-  const uEnd = len / mptU + uOff;
-  const vEnd = facade ? 1 + vOff : (y1 - y0) / mptV + vOff;
+): { u0: number; u1: number; v0: number; v1: number } {
+  if (peg === 'fit') {
+    return { u0: uOff, u1: 1 + uOff, v0: vOff, v1: 1 + vOff };
+  }
+  const wM = surfaceWorldWidth(tex);
+  const hM = surfaceWorldHeight(tex);
+  const h = y1 - y0;
+  const u0 = uStart / wM + uOff;
+  const u1 = (uStart + segLen) / wM + uOff;
+  if (peg === 'upper') {
+    // Doom upper-wall pegging: anchor top of texture (v=1) at ceiling y1, extending downward.
+    const v1 = 1 + vOff;
+    const v0 = 1 - h / hM + vOff;
+    return { u0, u1, v0, v1 };
+  }
+  // Lower and middle walls: anchor bottom of texture (v=0) at floor y0, extending upward.
   const v0 = vOff;
-  return {
-    u: [uOff, uEnd, uEnd, uOff],
-    v: [v0, v0, vEnd, vEnd],
-  };
+  const v1 = h / hM + vOff;
+  return { u0, u1, v0, v1 };
 }
 
-function addWallSegment(
+/**
+ * Emit one vertical wall quad facing INTO `side.sectorIndex`.
+ * For a CCW sector polygon, edge `(side.x1, side.z1) -> (side.x2, side.z2)` has:
+ * - inward normal `(-dz, 0, dx) / len`
+ * - viewer-left endpoint `pL = (side.x2, side.z2)`, viewer-right endpoint `pR = (side.x1, side.z1)`
+ * - Babylon left-handed front-face winding `(BL, BR, TR, BL, TR, TL)` = `(0, 1, 2, 0, 2, 3)`.
+ */
+function addWallQuad(
   scene: Scene,
   lit: Mesh[],
   name: string,
-  x1: number,
-  z1: number,
-  x2: number,
-  z2: number,
+  side: DerivedSide,
+  sec: LevelSectorDef,
   y0: number,
   y1: number,
   tex: string,
-  sector: SectorId,
-  frontSi: number,
-  level: BuiltLevel,
-  uOff = 0,
-  vOff = 0,
+  peg: PegMode,
+  doubleSided = false,
 ) {
-  if (y1 - y0 < 0.04) return;
-  const c = sectorCentroid(level, frontSi);
-  const mx = (x1 + x2) / 2;
-  const mz = (z1 + z2) / 2;
-  const dx = x2 - x1;
-  const dz = z2 - z1;
-  const len = Math.hypot(dx, dz) || 1;
-  let nx = -dz / len;
-  let nz = dx / len;
-  if (nx * (c.x - mx) + nz * (c.z - mz) < 0) {
-    nx = -nx;
-    nz = -nz;
-  }
-  const span = wallUvSpan(tex, len, y0, y1, uOff, vOff);
-  const uv = span.u.map((u, i) => [u, span.v[i]!] as [number, number]);
+  if (y1 - y0 < 0.02) return;
+  const dx = side.x2 - side.x1;
+  const dz = side.z2 - side.z1;
+  const len = Math.hypot(dx, dz);
+  if (len < 1e-4) return;
 
-  const positions: number[] = [];
-  const indices: number[] = [];
-  const uvs: number[] = [];
-  appendQuad(
-    positions,
-    indices,
-    uvs,
-    nx,
-    nz,
-    [x1, y0, z1],
-    [x2, y0, z2],
-    [x2, y1, z2],
-    [x1, y1, z1],
-    uv as [[number, number], [number, number], [number, number], [number, number]],
+  const nx = -dz / len;
+  const nz = dx / len;
+
+  // Viewer-left is (x2, z2), viewer-right is (x1, z1) when looking from inside CCW sector.
+  const lx = side.x2;
+  const lz = side.z2;
+  const rx = side.x1;
+  const rz = side.z1;
+
+  const { u0, u1, v0, v1 } = computeWallUVs(
+    tex,
+    side.uStart,
+    len,
+    y0,
+    y1,
+    peg,
+    side.uOff,
+    side.vOff,
   );
+
+  const positions = [
+    lx, y0, lz, // 0: BL
+    rx, y0, rz, // 1: BR
+    rx, y1, rz, // 2: TR
+    lx, y1, lz, // 3: TL
+  ];
+  const normals = [
+    nx, 0, nz,
+    nx, 0, nz,
+    nx, 0, nz,
+    nx, 0, nz,
+  ];
+  const uvs = [
+    u0, v0,
+    u1, v0,
+    u1, v1,
+    u0, v1,
+  ];
+  const indices = [0, 1, 2, 0, 2, 3];
+
   const mesh = new Mesh(name, scene);
   const vd = new VertexData();
   vd.positions = positions;
-  vd.indices = indices;
+  vd.normals = normals;
   vd.uvs = uvs;
+  vd.indices = indices;
   vd.applyToMesh(mesh);
-  mesh.createNormals(true);
-  const facade = isFacadeSurface(tex);
-  mesh.material = surfaceMaterial(scene, tex, sector, name, { vertexUv: true, facade });
-  (mesh.material as StandardMaterial).backFaceCulling = false;
-  tagSector(mesh, sector);
+
+  const cx = (lx + rx) * 0.5;
+  const cy = (y0 + y1) * 0.5;
+  const cz = (lz + rz) * 0.5;
+  const sector = attachMeta(mesh, sec, cx, cy, cz);
+  const need2S = doubleSided || isAlphaSurface(tex);
+  mesh.material = surfaceMaterial(scene, tex, sector, `${name}_mat`, {
+    doubleSided: need2S,
+    lightGroup: sec.id,
+  });
   lit.push(mesh);
 }
 
-function buildPolygonFloor(
+function buildHorizontalSurface(
   scene: Scene,
   lit: Mesh[],
   level: BuiltLevel,
@@ -172,204 +187,180 @@ function buildPolygonFloor(
   const s = level.map.sectors[si]!;
   const tris = triangulateXZ(level, s.vertexIndices);
   if (!tris.length) return;
+
   const tex = surface === 'floor' ? s.floorTex : s.ceilTex;
-  const mpt = metersPerTile(tex);
+  const wM = surfaceWorldWidth(tex);
+  const hM = surfaceWorldHeight(tex);
+  const rot = surface === 'floor' ? (s.floorRot ?? 0) : 0;
+  const cosR = rot ? Math.cos(rot) : 1;
+  const sinR = rot ? Math.sin(rot) : 0;
+
   const positions: number[] = [];
+  const normals: number[] = [];
   const uvs: number[] = [];
+  const ny = surface === 'floor' ? 1 : -1;
+  let sumX = 0;
+  let sumZ = 0;
+
   for (const vi of s.vertexIndices) {
     const v = level.map.vertices[vi]!;
     positions.push(v.x, y, v.z);
-    uvs.push(v.x / mpt, v.z / mpt);
+    normals.push(0, ny, 0);
+    const rx = v.x * cosR - v.z * sinR;
+    const rz = v.x * sinR + v.z * cosR;
+    uvs.push(rx / wM, rz / hM);
+    sumX += v.x;
+    sumZ += v.z;
   }
+
+  // earcut outputs cross2D > 0 (normal +Y = floor). Reverse each triangle for ceilings (normal -Y).
+  const indices =
+    surface === 'floor'
+      ? tris
+      : tris.reduce<number[]>((acc, _, i) => {
+          if (i % 3 === 0) acc.push(tris[i]!, tris[i + 2]!, tris[i + 1]!);
+          return acc;
+        }, []);
+
   const mesh = new Mesh(`${s.id}_${surface}`, scene);
   const vd = new VertexData();
   vd.positions = positions;
-  vd.indices = tris;
+  vd.normals = normals;
+  vd.indices = indices;
   vd.uvs = uvs;
   vd.applyToMesh(mesh);
-  mesh.createNormals(true);
-  const sid = tagSector(mesh, s.tag);
-  mesh.material = surfaceMaterial(scene, tex, sid, mesh.name, { vertexUv: true });
+
+  const n = s.vertexIndices.length || 1;
+  const sector = attachMeta(mesh, s, sumX / n, y, sumZ / n);
+  mesh.material = surfaceMaterial(scene, tex, sector, `${s.id}_${surface}_mat`, {
+    doubleSided: false,
+    lightGroup: s.id,
+  });
   lit.push(mesh);
-}
-
-function wallOverride(sector: BuiltLevel['map']['sectors'][0], edge: number): SectorWallOverride | undefined {
-  return sector.walls?.find((w) => w.edge === edge);
-}
-
-/** Wall quads stop at the sector ceiling even when `sky` removes the ceiling mesh. */
-function sectorWallTop(s: BuiltLevel['map']['sectors'][0]) {
-  return s.ceil;
 }
 
 function wallsOnSide(
   scene: Scene,
   lit: Mesh[],
   level: BuiltLevel,
-  l: DerivedLine,
+  _l: DerivedLine,
   side: DerivedSide,
-  edge: number,
   other: DerivedSide | null,
   suffix: string,
+  lineIdx: number,
 ) {
   const fSec = level.map.sectors[side.sectorIndex]!;
-  const fFloor = fSec.floor;
-  const fWallTop = sectorWallTop(fSec);
-  let bFloor = fFloor;
-  let bWallTop = fWallTop;
-  if (other) {
-    const bSec = level.map.sectors[other.sectorIndex]!;
-    bFloor = bSec.floor;
-    bWallTop = sectorWallTop(bSec);
-  }
-  const sid = sectorIdFromTag(fSec.tag);
-  const ov = wallOverride(fSec, edge);
-  const texSide = side;
+  const ov = side.override;
+  const tag = `${fSec.id}_${lineIdx}_${suffix}`;
 
   if (!other) {
-    addWallSegment(
+    if (ov?.openSky) return;
+    addWallQuad(
       scene,
       lit,
-      `w_${fSec.id}_${l.v1}_${suffix}`,
-      l.x1,
-      l.z1,
-      l.x2,
-      l.z2,
-      fFloor,
-      fWallTop,
-      texSide.middleTex,
-      sid,
-      side.sectorIndex,
-      level,
-      texSide.uOff,
-      texSide.vOff,
+      `w_${tag}`,
+      side,
+      fSec,
+      fSec.floor,
+      fSec.ceil,
+      side.middleTex,
+      ov?.fit ? 'fit' : 'middle',
+      false,
     );
     return;
   }
 
-  const useLower =
-    ov?.lowerTop !== undefined
-      ? { y0: fFloor, y1: ov.lowerTop, tex: texSide.lowerTex }
-      : fFloor > bFloor + 0.04
-        ? { y0: bFloor, y1: fFloor, tex: texSide.lowerTex }
-        : null;
+  const bSec = level.map.sectors[other.sectorIndex]!;
+  const bOv = other.override;
 
-  let useUpper: { y0: number; y1: number; tex: string } | null = null;
-  if (ov?.upperBase !== undefined) {
-    useUpper = { y0: ov.upperBase, y1: fWallTop, tex: texSide.upperTex };
-  } else if (other && fWallTop < bWallTop - 0.04 && !level.map.sectors[other.sectorIndex]!.sky) {
-    useUpper = { y0: fWallTop, y1: bWallTop, tex: texSide.upperTex };
-  }
-
-  if (useLower) {
-    addWallSegment(
+  // Lower wall facing INTO fSec:
+  // Either explicit window sill (`lowerTop`) or a step/building rising on the neighbor side (`bSec.floor > fSec.floor`).
+  if (ov?.lowerTop !== undefined && ov.lowerTop > fSec.floor + 0.02) {
+    addWallQuad(
       scene,
       lit,
-      `wl_${fSec.id}_${suffix}`,
-      l.x1,
-      l.z1,
-      l.x2,
-      l.z2,
-      useLower.y0,
-      useLower.y1,
-      useLower.tex,
-      sid,
-      side.sectorIndex,
-      level,
-      texSide.uOff,
-      texSide.vOff,
+      `wl_${tag}`,
+      side,
+      fSec,
+      fSec.floor,
+      ov.lowerTop,
+      side.lowerTex,
+      ov.fit ? 'fit' : 'lower',
+      false,
     );
-  }
-  if (useUpper) {
-    addWallSegment(
+  } else if (bSec.floor > fSec.floor + 0.02) {
+    const useFit = ov?.fit || bOv?.fit;
+    addWallQuad(
       scene,
       lit,
-      `wu_${fSec.id}_${suffix}`,
-      l.x1,
-      l.z1,
-      l.x2,
-      l.z2,
-      useUpper.y0,
-      useUpper.y1,
-      useUpper.tex,
-      sid,
-      side.sectorIndex,
-      level,
-      texSide.uOff,
-      texSide.vOff,
+      `wl_${tag}`,
+      side,
+      fSec,
+      fSec.floor,
+      bSec.floor,
+      side.lowerTex,
+      useFit ? 'fit' : 'lower',
+      false,
     );
   }
 
-  const portalGap = ov?.lowerTop !== undefined && ov.upperBase !== undefined;
-  const drawMiddle =
-    (l.blocking && Math.abs(fFloor - bFloor) < 0.08) ||
-    (portalGap && !useLower && !useUpper);
+  // Upper wall facing INTO fSec:
+  // Classic Doom sky hack: never draw upper walls between two sky sectors.
+  if (ov?.upperBase !== undefined && ov.upperBase < fSec.ceil - 0.02) {
+    addWallQuad(
+      scene,
+      lit,
+      `wu_${tag}`,
+      side,
+      fSec,
+      ov.upperBase,
+      fSec.ceil,
+      side.upperTex,
+      ov.fit ? 'fit' : 'upper',
+      false,
+    );
+  } else if (
+    bSec.ceil < fSec.ceil - 0.02 &&
+    !(fSec.sky && bSec.sky) &&
+    !(fSec.sky && !bSec.sky && bSec.ceil <= fSec.floor + 0.05)
+  ) {
+    const useFit = ov?.fit || bOv?.fit;
+    addWallQuad(
+      scene,
+      lit,
+      `wu_${tag}`,
+      side,
+      fSec,
+      bSec.ceil,
+      fSec.ceil,
+      side.upperTex,
+      useFit ? 'fit' : 'upper',
+      false,
+    );
+  }
 
-  if (drawMiddle) {
-    if (portalGap && ov.lowerTop !== undefined && ov.upperBase !== undefined) {
-      const midTop = ov.lowerTop;
-      const midBot = ov.upperBase;
-      if (midBot - midTop > 0.04) {
-        addWallSegment(
-          scene,
-          lit,
-          `wm_${fSec.id}_${suffix}`,
-          l.x1,
-          l.z1,
-          l.x2,
-          l.z2,
-          midTop,
-          midBot,
-          texSide.middleTex,
-          sid,
-          side.sectorIndex,
-          level,
-        );
-      }
-    } else if (l.blocking) {
-      const y0 = Math.max(fFloor, bFloor);
-      const y1 = Math.min(fWallTop, bWallTop);
-      addWallSegment(
+  // Explicit 2-sided portal mid-texture (railing, hanging sign, fare gate).
+  if (ov?.portalTex) {
+    const openBot = Math.max(fSec.floor, bSec.floor, ov.lowerTop ?? -Infinity);
+    const openTop = Math.min(fSec.ceil, bSec.ceil, ov.upperBase ?? Infinity);
+    const y0 = ov.midY0 ?? openBot;
+    const y1 = ov.midY1 ?? openTop;
+    const usePortalFit = ov.portalFit ?? Boolean(ov.fit && !ov.upperTex);
+    if (y1 - y0 > 0.02) {
+      addWallQuad(
         scene,
         lit,
-        `wm_${fSec.id}_${suffix}`,
-        l.x1,
-        l.z1,
-        l.x2,
-        l.z2,
+        `wm_${tag}`,
+        side,
+        fSec,
         y0,
         y1,
-        texSide.middleTex,
-        sid,
-        side.sectorIndex,
-        level,
+        ov.portalTex,
+        usePortalFit ? 'fit' : 'lower',
+        ov.midDoubleSided ?? true,
       );
     }
   }
-}
-
-function wallsForLine(scene: Scene, lit: Mesh[], level: BuiltLevel, l: DerivedLine, edgeOnFront: number) {
-  wallsOnSide(scene, lit, level, l, l.front, edgeOnFront, l.back, 'f');
-  if (l.back) {
-    const backEdge = edgeIndexForLine(level, l, l.back.sectorIndex);
-    wallsOnSide(scene, lit, level, l, l.back, backEdge, l.front, 'b');
-  }
-}
-
-function edgeIndexForLine(level: BuiltLevel, l: DerivedLine, sectorIndex = l.front.sectorIndex): number {
-  const s = level.map.sectors[sectorIndex]!;
-  const verts = s.vertexIndices;
-  for (let e = 0; e < verts.length; e++) {
-    const v1 = verts[e]!;
-    const v2 = verts[(e + 1) % verts.length]!;
-    if (
-      (v1 === l.v1 && v2 === l.v2) ||
-      (v1 === l.v2 && v2 === l.v1)
-    ) {
-      return e;
-    }
-  }
-  return 0;
 }
 
 export interface LevelMeshes {
@@ -381,14 +372,19 @@ export function buildLevelMeshes(scene: Scene, level: BuiltLevel): LevelMeshes {
   for (let si = 0; si < level.map.sectors.length; si++) {
     const s = level.map.sectors[si]!;
     if (s.tag === 'void') continue;
-    buildPolygonFloor(scene, litMeshes, level, si, s.floor, 'floor');
-    if (!s.sky && s.ceil > s.floor + 0.2) {
-      buildPolygonFloor(scene, litMeshes, level, si, s.ceil, 'ceil');
+    buildHorizontalSurface(scene, litMeshes, level, si, s.floor, 'floor');
+    if (!s.sky && s.ceil > s.floor + 0.1) {
+      buildHorizontalSurface(scene, litMeshes, level, si, s.ceil, 'ceil');
     }
   }
+  let lineIdx = 0;
   for (const layer of LEVEL_LAYERS) {
     for (const l of level.linesByLayer[layer]) {
-      wallsForLine(scene, litMeshes, level, l, edgeIndexForLine(level, l));
+      wallsOnSide(scene, litMeshes, level, l, l.front, l.back, 'f', lineIdx);
+      if (l.back) {
+        wallsOnSide(scene, litMeshes, level, l, l.back, l.front, 'b', lineIdx);
+      }
+      lineIdx++;
     }
   }
   return { litMeshes };

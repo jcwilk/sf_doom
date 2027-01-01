@@ -40,11 +40,19 @@ const video = args.includes('--video');
 const shotSpec = argValue(args, 'screenshots', 'at=entered_area');
 const vpSlug = `${width}x${height}@${dpr}`;
 
-type CaptureView = { x: number; z: number; yaw: number; label?: string; mapId?: string };
+type CaptureView = {
+  x: number;
+  z: number;
+  yaw: number;
+  label?: string;
+  mapId?: string;
+  layer?: import('../src/level/layers.ts').LevelLayer;
+};
 
 function requireClearance(levelId: LevelId, view: CaptureView, areaId: string) {
   const level = getLevelById(levelId);
-  const check = assertCaptureClearance(level, view.x, view.z, view.yaw, 2);
+  const layer = view.layer ?? (view.mapId === 'bart-car' ? 'train' : 'street');
+  const check = assertCaptureClearance(level, view.x, view.z, view.yaw, 2, layer);
   if (!check.ok) {
     const message = `Capture preset "${areaId}" has wall ${check.distance.toFixed(2)}m ahead (< 2m)`;
     emit({ type: 'error', code: 'capture_wall_too_close', message, tick: 0, ts: Date.now() });
@@ -155,10 +163,10 @@ async function shootAreaViews(views: Record<string, CaptureView>, levelId: Level
       (vp) => {
         window.__sfdoom.reset(42);
         if ('mapId' in vp && vp.mapId === 'bart-car') {
-          window.__sfdoom.teleport('train_car');
+          window.__sfdoom.teleport('bart-car', vp.x, vp.z, vp.yaw);
           window.__sfdoom.tick(8);
         } else {
-          window.__sfdoom.teleport({ x: vp.x, z: vp.z, yaw: vp.yaw });
+          window.__sfdoom.teleport({ x: vp.x, z: vp.z, yaw: vp.yaw, layer: vp.layer });
         }
         window.__sfdoom.setTimeOfDay(0.42);
         window.__sfdoom.setTimeScale(0);

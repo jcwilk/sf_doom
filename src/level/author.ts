@@ -1,13 +1,29 @@
-import type { LevelMap, LevelSectorDef, LevelThing, LevelVertex, SectorWallOverride } from './types.ts';
+import type {
+  LevelAreaTag,
+  LevelMap,
+  LevelPortal,
+  LevelSectorDef,
+  LevelThing,
+  LevelVertex,
+  SectorWallOverride,
+} from './types.ts';
 import type { SurfaceId } from '../world/materials.ts';
-import type { LevelAreaTag } from './types.ts';
 import type { LevelLayer } from './layers.ts';
 import { inferSectorLayer } from './inferLayer.ts';
+
+export interface SectorOpts {
+  sky?: boolean;
+  light?: number;
+  walls?: SectorWallOverride[];
+  layer?: LevelLayer;
+  floorRot?: number;
+}
 
 export class LevelAuthor {
   vertices: LevelVertex[] = [];
   sectors: LevelSectorDef[] = [];
   things: LevelThing[] = [];
+  portals: LevelPortal[] = [];
   private vertKey = new Map<string, number>();
 
   constructor(public id: string, public note?: string) {}
@@ -22,12 +38,23 @@ export class LevelAuthor {
     return i;
   }
 
+  /** Counter-clockwise rectangle: edges 0=south(minZ), 1=east(maxX), 2=north(maxZ), 3=west(minX). */
   rectVerts(minX: number, minZ: number, maxX: number, maxZ: number): number[] {
     const a = this.vertex(minX, minZ);
     const b = this.vertex(maxX, minZ);
     const c = this.vertex(maxX, maxZ);
     const d = this.vertex(minX, maxZ);
     return [a, b, c, d];
+  }
+
+  private signedAreaXZ(verts: number[]): number {
+    let area = 0;
+    for (let i = 0; i < verts.length; i++) {
+      const a = this.vertices[verts[i]!]!;
+      const b = this.vertices[verts[(i + 1) % verts.length]!]!;
+      area += a.x * b.z - b.x * a.z;
+    }
+    return area * 0.5;
   }
 
   sector(
@@ -38,16 +65,18 @@ export class LevelAuthor {
     floorTex: SurfaceId,
     ceilTex: SurfaceId,
     tag: LevelAreaTag,
-    opts?: { sky?: boolean; light?: number; walls?: SectorWallOverride[]; layer?: LevelLayer },
+    opts?: SectorOpts,
   ) {
+    const ordered = this.signedAreaXZ(verts) < 0 ? [...verts].reverse() : verts;
     this.sectors.push({
       id,
-      vertexIndices: verts,
+      vertexIndices: ordered,
       floor,
       ceil,
       sky: opts?.sky,
       floorTex,
       ceilTex,
+      floorRot: opts?.floorRot,
       light: opts?.light ?? 1,
       tag,
       layer: opts?.layer ?? inferSectorLayer(tag, floor),
@@ -66,9 +95,40 @@ export class LevelAuthor {
     floorTex: SurfaceId,
     ceilTex: SurfaceId,
     tag: LevelAreaTag,
-    opts?: { sky?: boolean; light?: number; walls?: SectorWallOverride[]; layer?: LevelLayer },
+    opts?: SectorOpts,
   ) {
     this.sector(id, this.rectVerts(minX, minZ, maxX, maxZ), floor, ceil, floorTex, ceilTex, tag, opts);
+  }
+
+  /** Solid raised building mass (sky-backed roof) so adjacent street/plaza sectors draw a facade to `height`. */
+  building(
+    id: string,
+    minX: number,
+    minZ: number,
+    maxX: number,
+    maxZ: number,
+    height: number,
+    facadeTex: SurfaceId,
+    opts?: { walls?: SectorWallOverride[]; floor?: number; skyCeil?: number; light?: number },
+  ) {
+    const baseWalls: SectorWallOverride[] = opts?.walls ?? [
+      { edge: 0, lowerTex: facadeTex, middleTex: facadeTex },
+      { edge: 1, lowerTex: facadeTex, middleTex: facadeTex },
+      { edge: 2, lowerTex: facadeTex, middleTex: facadeTex },
+      { edge: 3, lowerTex: facadeTex, middleTex: facadeTex },
+    ];
+    // Mark 1-sided outer edges openSky so raised building roofs never extrude floating walls up to skyCeil.
+    const walls = baseWalls.map((w) => ({ openSky: true, ...w }));
+    this.rect(id, minX, minZ, maxX, maxZ, height, opts?.skyCeil ?? 18, 'asphalt_plain', 'asphalt_plain', 'street', {
+      sky: true,
+      layer: 'street',
+      light: opts?.light ?? 1,
+      walls,
+    });
+  }
+
+  portal(p: LevelPortal) {
+    this.portals.push(p);
   }
 
   thing(t: LevelThing) {
@@ -76,6 +136,13 @@ export class LevelAuthor {
   }
 
   build(): LevelMap {
-    return { id: this.id, note: this.note, vertices: this.vertices, sectors: this.sectors, things: this.things };
+    return {
+      id: this.id,
+      note: this.note,
+      vertices: this.vertices,
+      sectors: this.sectors,
+      things: this.things,
+      portals: this.portals,
+    };
   }
 }

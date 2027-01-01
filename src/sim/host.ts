@@ -2,6 +2,7 @@ import { pushCircle } from '../world/collision.ts';
 import { ensureMission16Colliders } from '../world/level16.ts';
 import { getActiveLevel } from '../../levels/registry.ts';
 import { sampleFloorY } from '../level/query.ts';
+import type { LevelLayer } from '../level/layers.ts';
 import { createInitialState, type GameState } from '../game/state.ts';
 import type { GameRuntime, GameInput } from '../game/runtime.ts';
 import { updateGame, teleport as simTeleport, resetGame, normalizeAngle } from '../game/update.ts';
@@ -63,7 +64,7 @@ export class SimHost {
   }
 
   private pushPlayer(px: number, pz: number, nx: number, nz: number) {
-    return pushCircle(px, pz, nx, nz, 0.35);
+    return pushCircle(px, pz, nx, nz, 0.35, this.rt.state.layer);
   }
 
   reset(seed = 42, fastTime = this.rt.input.fastTime) {
@@ -86,28 +87,34 @@ export class SimHost {
   }
 
   teleportAreaOrPos(
-    target: AreaName | { x: number; z: number; yaw?: number },
+    target: AreaName | { x: number; z: number; yaw?: number; layer?: LevelLayer },
     yaw = 0,
   ) {
     if (typeof target === 'string') {
-      const spots: Record<AreaName, { x: number; z: number; yaw: number }> = {
-        street_mission: { x: -11, z: 22, yaw: -Math.PI / 2 },
-        plaza_16th: { x: 18, z: 20, yaw: Math.PI * 0.75 },
-        stairs_16th: { x: -24, z: -28, yaw: -0.4 },
-        concourse_16th: { x: 0, z: -11, yaw: Math.PI / 2 },
-        platform_16th: { x: 0, z: -9, yaw: Math.PI / 2 },
-        train_car: { x: 6.5, z: -8.5, yaw: Math.PI + 0.25 },
-        nav_volume: { x: 0, z: 0, yaw: 0 },
+      const spots: Record<AreaName, { x: number; z: number; yaw: number; layer: LevelLayer }> = {
+        street_mission: { x: -11, z: 22, yaw: -Math.PI / 2, layer: 'street' },
+        plaza_16th: { x: 18, z: 20, yaw: Math.PI * 0.75, layer: 'street' },
+        stairs_16th: { x: -33.5, z: -29, yaw: 0, layer: 'street' },
+        concourse_16th: { x: 0, z: -16, yaw: Math.PI / 2, layer: 'mezz' },
+        platform_16th: { x: 0, z: -8, yaw: Math.PI / 2, layer: 'platform' },
+        train_car: { x: 5.6, z: -4, yaw: Math.PI / 2 - 0.08, layer: 'train' },
+        nav_volume: { x: 0, z: 0, yaw: 0, layer: 'street' },
       };
       const s = spots[target];
-      this.teleportXYZ(s.x, s.z, s.yaw, target === 'train_car' ? 'bart-car' : '16th-plaza');
+      this.teleportXYZ(s.x, s.z, s.yaw, target === 'train_car' ? 'bart-car' : '16th-plaza', s.layer);
       return;
     }
-    this.teleportXYZ(target.x, target.z, target.yaw ?? yaw);
+    this.teleportXYZ(target.x, target.z, target.yaw ?? yaw, '16th-plaza', target.layer);
   }
 
-  teleportXYZ(x: number, z: number, yaw = 0, mapId: GameState['mapId'] = '16th-plaza') {
-    simTeleport(this.rt.state, mapId, x, z, yaw);
+  teleportXYZ(
+    x: number,
+    z: number,
+    yaw = 0,
+    mapId: GameState['mapId'] = '16th-plaza',
+    layer?: LevelLayer,
+  ) {
+    simTeleport(this.rt.state, mapId, x, z, yaw, layer);
     if (mapId === 'bart-car') {
       const wasRiding = this.rt.state.trainRiding;
       this.rt.state.trainRiding = true;
@@ -233,7 +240,7 @@ export class SimHost {
   }
 
   private syncArea(state: GameState) {
-    const area = primaryAreaAt(state.px, state.pz, state.mapId);
+    const area = primaryAreaAt(state.px, state.pz, state.mapId, state.layer);
     if (this.currentArea && this.currentArea !== area) {
       emit(this.ev({ type: 'left_area', area: this.currentArea }));
       emit(this.ev({ type: 'entered_area', area }));
@@ -275,7 +282,7 @@ export class SimHost {
 
   private detectStairs(after: PlayerSnap) {
     if (after.mapId !== '16th-plaza') return;
-    const fy = sampleFloorY(getActiveLevel(), after.px, after.pz);
+    const fy = sampleFloorY(getActiveLevel(), after.px, after.pz, this.rt.state.layer);
     if (!this.pitStepEmitted && fy < -1.5 && this.lastFloorY > -1.5) {
       this.pitStepEmitted = true;
       emit(this.ev({ type: 'stairs_step', step: 1, z: after.pz }));

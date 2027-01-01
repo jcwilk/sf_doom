@@ -13,7 +13,8 @@ import type { GameRuntime } from './runtime.ts';
 import { createInitialState, resetZombies, type GameState } from './state.ts';
 import { MISSION16_FARE_GATE } from '../world/level16.ts';
 import { getActiveLevel } from '../../levels/registry.ts';
-import { sampleFloorY } from '../level/query.ts';
+import { findPortalTransition, sampleFloorY } from '../level/query.ts';
+import type { LevelLayer } from '../level/layers.ts';
 import { periodIndex, todPeriod } from './tod.ts';
 
 export function normalizeAngle(a: number) {
@@ -30,8 +31,16 @@ function clock(rt: GameRuntime) {
   return rt.harnessClock / 1000;
 }
 
-export function teleport(state: GameState, mapId: MapZone, x: number, z: number, angle = 0) {
+export function teleport(
+  state: GameState,
+  mapId: MapZone,
+  x: number,
+  z: number,
+  angle = 0,
+  layer?: LevelLayer,
+) {
   state.mapId = mapId;
+  state.layer = layer ?? (mapId === 'bart-car' ? 'train' : 'street');
   state.px = x;
   state.pz = z;
   state.angle = angle;
@@ -39,9 +48,9 @@ export function teleport(state: GameState, mapId: MapZone, x: number, z: number,
   if (mapId === '16th-plaza') resetZombies(state);
 }
 
-/** World floor height (meters) at player xz — street 0, mezzanine −8, platform −13.5. */
-export function footElevation(state: Pick<GameState, 'mapId' | 'px' | 'pz'>): number {
-  if (state.mapId === 'bart-car') return -13.5;
+/** World floor height (meters) at player xz in the active layer. */
+export function footElevation(state: Pick<GameState, 'mapId' | 'layer' | 'px' | 'pz'>): number {
+  if (state.mapId === 'bart-car' || state.layer === 'train') return -13.5;
   return sampleGroundY(state as GameState);
 }
 
@@ -109,8 +118,14 @@ export function updateGame(
     const slid = pushXZ(state.px, state.pz, nx, nz);
     state.px = slid.x;
     state.pz = slid.z;
+    const portal = findPortalTransition(getActiveLevel(), state.layer, state.px, state.pz);
+    if (portal) {
+      state.layer = portal.toLayer;
+    }
     state.py = footElevation(state) + 1.65;
-    updateZombies(rt, scaledDt, now, pushXZ);
+    if (state.layer === 'street') {
+      updateZombies(rt, scaledDt, now, pushXZ);
+    }
   }
 
   if (state.trainRiding) {
@@ -153,7 +168,7 @@ function checkFareGate(rt: GameRuntime) {
 
 function sampleGroundY(state: GameState): number {
   const level = getActiveLevel();
-  return sampleFloorY(level, state.px, state.pz);
+  return sampleFloorY(level, state.px, state.pz, state.layer);
 }
 
 function updateZombies(
@@ -214,7 +229,10 @@ function tryInteract(rt: GameRuntime) {
         return;
       }
     }
-    if (state.pz < -6 && state.pz > -14 && Math.abs(state.px) < 3) {
+    if (
+      (state.layer === 'platform' && state.pz > -14 && state.pz < 36 && Math.abs(state.px) < 4.5) ||
+      (state.pz < -6 && state.pz > -14 && Math.abs(state.px) < 3)
+    ) {
       boardTrain(rt);
       return;
     }
@@ -223,7 +241,7 @@ function tryInteract(rt: GameRuntime) {
 
 function boardTrain(rt: GameRuntime) {
   const state = rt.state;
-  teleport(state, 'bart-car', 0, -2, Math.PI / 2);
+  teleport(state, 'bart-car', 5.6, -4.0, Math.PI / 2, 'train');
   state.trainRiding = true;
   state.trainDoorsClosed = false;
   state.trainProgress = 0;
