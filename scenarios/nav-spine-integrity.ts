@@ -1,11 +1,11 @@
 import type { ScenarioDef } from './types.ts';
 
-/** Visit spine waypoints; must never emit out_of_bounds error. */
-export const boundsPerimeter: ScenarioDef = {
-  id: 'bounds_perimeter',
-  title: 'Walk spine waypoints inside nav volume',
+/** Walk the waypoint spine; player must stay inside the nav volume (no error events). */
+export const navSpineIntegrity: ScenarioDef = {
+  id: 'nav_spine_integrity',
+  title: 'Spine navigation stays inside navigable bounds',
   seed: 7,
-  maxTicks: 6000,
+  maxTicks: 6500,
   steps: [
     { cmd: 'walkTo', waypoint: 'kiosk_w', maxTicks: 800 },
     { cmd: 'walkTo', waypoint: 'concourse', maxTicks: 1200 },

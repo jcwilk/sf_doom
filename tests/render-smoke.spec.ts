@@ -2,10 +2,10 @@ import { test, expect } from '@playwright/test';
 import * as fs from 'fs';
 import * as path from 'path';
 
-const outDir = path.join(process.cwd(), 'out', 'captures', 'spawn_plaza');
+const outDir = path.join(process.cwd(), 'out', 'captures', 'render-smoke');
 
-test('render smoke: spawn_plaza screenshot', async ({ page }) => {
-  await page.goto('?seed=42&fasttime=1&scenario=spawn_plaza');
+test('render smoke: plaza boot screenshot', async ({ page }) => {
+  await page.goto('?seed=42&fasttime=1');
   await page.waitForFunction(() => window.__sfdoom?.ready);
   await page.waitForTimeout(400);
   fs.mkdirSync(outDir, { recursive: true });

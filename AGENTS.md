@@ -2,6 +2,22 @@
 
 This repo is built so **AI agents can verify behavior without manual play**. Prefer the headless scenario runner and structured events over screenshots.
 
+## Testing policy
+
+- **No unit-test sprawl.** Do not add per-function or per-class unit tests. Unit tests are reserved for genuinely tricky **pure** helpers where a failing integration scenario could not narrow the bug — expect **close to zero** in this repo.
+- **Integration scenarios are the product tests.** Each scenario drives the **real** sim: `SimHost`, timed `input` / `walkTo` / `action` commands, and assertions on the **emitted event stream** (plus `getState()` when you need inventory, area, or mission fields).
+- **Few scenarios, high parity.** Prefer a small set of full player journeys over many tiny checks. Every scenario must **earn its keep** by guarding one distinct player-facing behavior (or one tight cluster, e.g. map + sky).
+- **When you add gameplay:** emit structured events and extend an existing journey scenario when the behavior belongs on the main path; add a **new** scenario only when it protects something the journeys do not cover.
+
+Current scenario set (`scenarios/registry.ts`):
+
+| Id | What it protects |
+| --- | --- |
+| `mission16_journey` | Default spawn → Clipper → mural → stairs/concourse → platform → board → ride |
+| `zombie_encounter` | Plaza zombie hazard / stun |
+| `nav_spine_integrity` | Waypoint spine never leaves nav volume (`forbidEvents: ['error']`) |
+| `map_and_sky` | Transit map overlay + time-of-day lighting buckets |
+
 ## Architecture
 
 | Layer | Role |
@@ -38,7 +54,7 @@ Events include `tick` and `ts`. In the browser they appear in:
 
 ## Writing a scenario
 
-Add `scenarios/my-feature.ts` exporting a `ScenarioDef`, register in `scenarios/registry.ts`.
+Add `scenarios/my-feature.ts` exporting a `ScenarioDef`, register in `scenarios/registry.ts` only if it covers behavior no existing scenario exercises.
 
 ```ts
 export const myFeature: ScenarioDef = {
@@ -47,27 +63,24 @@ export const myFeature: ScenarioDef = {
   seed: 42,
   maxTicks: 2000,
   steps: [
-    { cmd: 'teleport', area: 'plaza_16th' },
     { cmd: 'walkTo', waypoint: 'platform', maxTicks: 3000 },
     { cmd: 'action', name: 'interact' },
     { cmd: 'tick', n: 120 },
   ],
-  expectEvents: ['entered_area'],
+  expectEvents: ['entered_area', 'boarded_train'],
   forbidEvents: ['error'],
 };
 ```
 
 Commands: `setSeed`, `teleport`, `input`, `walkTo`, `action`, `tick`, `setTimeOfDay`, `setTrainRideSeconds`, `setTimeScale`, `waitEvent`.
 
-**Rule:** New gameplay features must emit structured events and ship with at least one scenario covering them.
-
 ## Running checks
 
 ```bash
 npm run build
 npm run scenario -- all --headless          # all scenarios, exit 0/1
-npm run scenario -- spawn_plaza --headless --seed 42
-npm run capture -- spawn_plaza --viewport=1280x720@1 --screenshots=at=entered_area
+npm run scenario -- mission16_journey --headless --seed 42
+npm run capture -- mission16_journey --viewport=1280x720@1 --screenshots=at=boarded_train
 npm run playtest                            # build + headless scenarios + Playwright (layout + render smoke)
 ```
 
@@ -84,13 +97,13 @@ Outputs:
 | `?seed=42` | RNG seed |
 | `?area=platform_16th` | Spawn in named area |
 | `?time=0.35` | Time of day [0,1) |
-| `?scenario=spawn_plaza` | Auto-run scenario on load |
+| `?scenario=mission16_journey` | Auto-run scenario on load |
 | `?fasttime=1` | Fast day/night cycle |
 | `?debug=collision,areas,waypoints,fps` | HUD overlays + tick/fps |
 
 ## Playwright
 
-Legacy layout/touch scenarios under `tests/scenarios/` still drive `window.__sfdoom` for UI assertions. Mission logic should be covered by `scenarios/` + `npm run scenario` first; keep Playwright thin.
+Layout/touch specs under `tests/scenarios/` drive `window.__sfdoom` for **UI/layout** only. Gameplay and mission logic must be covered by `scenarios/` + `npm run scenario` first.
 
 ## CI
 

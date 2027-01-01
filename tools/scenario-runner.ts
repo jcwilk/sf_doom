@@ -11,13 +11,16 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(__dirname, '..');
 const outRoot = path.join(root, 'out', 'scenarios');
 
-const args = process.argv.slice(2);
+const scriptIdx = process.argv.findIndex((a) => a.endsWith('scenario-runner.ts'));
+const args = scriptIdx >= 0 ? process.argv.slice(scriptIdx + 1) : process.argv.slice(2);
 const headless = args.includes('--headless') || !args.includes('--render');
 const seedFlag = args.findIndex((a) => a === '--seed');
 const cliSeed = seedFlag >= 0 ? Number(args[seedFlag + 1]) : undefined;
-const positional = args.filter(
-  (a, i) => !a.startsWith('--') && i !== seedFlag + 1,
-);
+const positional = args.filter((a, i) => {
+  if (a.startsWith('--')) return false;
+  if (seedFlag >= 0 && i === seedFlag + 1) return false;
+  return true;
+});
 const target = positional[0] ?? 'all';
 
 if (args.includes('--write-schema')) {

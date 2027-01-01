@@ -18,8 +18,9 @@ export interface ScenarioDef {
   seed?: number;
   maxTicks?: number;
   steps: ScenarioCommand[];
-  /** Must appear (any order unless ordered: true). */
+  /** Event types that must appear (any order unless ordered: true). Prefer journeys + event stream over one-off micro-checks. */
   expectEvents?: SimEventType[];
   ordered?: boolean;
+  /** Event types that must not appear — commonly `error` on nav integrity scenarios. */
   forbidEvents?: SimEventType[];
 }
