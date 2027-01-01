@@ -34,6 +34,24 @@ export type SimEvent =
   | (SimEventBase & { type: 'mission_started' })
   | (SimEventBase & { type: 'hud_message'; text: string })
   | (SimEventBase & { type: 'near_wall'; distance: number; x: number; z: number; yaw: number; layer: string })
+  | (SimEventBase & {
+      type: 'low_ceiling';
+      clearance: number;
+      ceilY: number;
+      eyeY: number;
+      x: number;
+      z: number;
+      layer: string;
+    })
+  | (SimEventBase & {
+      type: 'stair_clearance';
+      path: 'entrance_stairs' | 'platform_stairs';
+      minClearance: number;
+      samples: number;
+      x: number;
+      z: number;
+      layer: string;
+    })
   | (SimEventBase & { type: 'warning'; code: string; message: string })
   | (SimEventBase & { type: 'error'; code: string; message: string });
 
@@ -99,6 +117,8 @@ export const EVENT_JSON_SCHEMA = {
             'mission_started',
             'hud_message',
             'near_wall',
+            'low_ceiling',
+            'stair_clearance',
             'warning',
             'error',
           ],

@@ -91,6 +91,8 @@
             "mission_started",
             "hud_message",
             "near_wall",
+            "low_ceiling",
+            "stair_clearance",
             "warning",
             "error"
           ]

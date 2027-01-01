@@ -10,6 +10,7 @@ export interface ScenarioResult {
   ticks: number;
   missingEvents: SimEventType[];
   forbiddenSeen: SimEventType[];
+  stairClearance?: Record<string, number>;
   errors: string[];
 }
 
@@ -37,12 +38,33 @@ export function runScenarioHeadless(def: ScenarioDef): ScenarioResult {
   const forbiddenSeen =
     def.forbidEvents?.filter((t) => types.includes(t)) ?? [];
 
+  const stairEvents = events.filter(
+    (e): e is Extract<(typeof events)[number], { type: 'stair_clearance' }> =>
+      e.type === 'stair_clearance',
+  );
+  const stairClearance = stairEvents.length
+    ? Object.fromEntries(stairEvents.map((e) => [e.path, e.minClearance]))
+    : undefined;
+  if (def.expectEvents?.includes('stair_clearance')) {
+    for (const requiredPath of ['entrance_stairs', 'platform_stairs'] as const) {
+      const ev = stairEvents.find((e) => e.path === requiredPath);
+      if (!ev) {
+        errors.push(`missing stair_clearance event for ${requiredPath}`);
+      } else if (ev.minClearance < 0.6) {
+        errors.push(
+          `stair_clearance ${requiredPath} min ${ev.minClearance}m < 0.6m`,
+        );
+      }
+    }
+  }
+
   return {
     id: def.id,
     pass: missing.length === 0 && forbiddenSeen.length === 0 && errors.length === 0,
     ticks: host.clock.tick,
     missingEvents: missing,
     forbiddenSeen,
+    ...(stairClearance ? { stairClearance } : {}),
     errors,
   };
 }

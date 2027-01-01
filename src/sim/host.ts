@@ -1,7 +1,7 @@
 import { pushCircle } from '../world/collision.ts';
 import { ensureMission16Colliders } from '../world/level16.ts';
 import { getActiveLevel } from '../../levels/registry.ts';
-import { sampleFloorY } from '../level/query.ts';
+import { sampleCeilY, sampleFloorY } from '../level/query.ts';
 import { nearestBlockingWallDistance } from '../level/raycast.ts';
 import type { LevelLayer } from '../level/layers.ts';
 import { createInitialState, type GameState } from '../game/state.ts';
@@ -76,7 +76,13 @@ export class SimHost {
     this.currentArea = null;
     this.walkPlan = null;
     this.pitStepEmitted = false;
-  this.lastFloorY = 0;
+    this.lastFloorY = 0;
+    this.entranceStairMin = Infinity;
+    this.entranceStairSamples = 0;
+    this.entranceStairEmitted = false;
+    this.platformStairMin = Infinity;
+    this.platformStairSamples = 0;
+    this.platformStairEmitted = false;
     setEventContext(this.clock.tick, this.clock.time);
     emit(this.ev({ type: 'mission_started' }));
     this.syncArea(this.rt.state);
@@ -176,6 +182,7 @@ export class SimHost {
     const after = snapshotPlayer(this.rt.state);
     this.detectCollision(before, after);
     this.detectNearWall();
+    this.detectCeilingClearance(before);
     this.detectStairs(after);
     this.syncArea(this.rt.state);
     this.detectMovement(after);
@@ -286,6 +293,102 @@ export class SimHost {
     }
   }
 
+  private entranceStairMin = Infinity;
+  private entranceStairSamples = 0;
+  private entranceStairEmitted = false;
+  private platformStairMin = Infinity;
+  private platformStairSamples = 0;
+  private platformStairEmitted = false;
+
+  private detectCeilingClearance(before: PlayerSnap) {
+    const st = this.rt.state;
+    if (st.mapId !== '16th-plaza') return;
+    const level = getActiveLevel();
+    const ceilHere = sampleCeilY(level, st.px, st.pz, st.layer);
+    const ceilAhead = sampleCeilY(
+      level,
+      st.px + Math.cos(st.angle) * 0.35,
+      st.pz + Math.sin(st.angle) * 0.35,
+      st.layer,
+    );
+    const ceilY = Math.min(ceilHere, ceilAhead);
+    const clearance = ceilY - st.py;
+
+    if (Number.isFinite(clearance) && clearance < 0.6) {
+      emit(
+        this.ev({
+          type: 'low_ceiling',
+          clearance: Number(clearance.toFixed(3)),
+          ceilY: Number(ceilY.toFixed(3)),
+          eyeY: Number(st.py.toFixed(3)),
+          x: Number(st.px.toFixed(2)),
+          z: Number(st.pz.toFixed(2)),
+          layer: st.layer,
+        }),
+      );
+    }
+
+    const onEntranceStairs =
+      st.layer === 'street' && st.px >= -33 && st.px <= -15 && st.pz >= -33 && st.pz <= -24;
+    if (onEntranceStairs && Number.isFinite(clearance)) {
+      this.entranceStairMin = Math.min(this.entranceStairMin, clearance);
+      this.entranceStairSamples++;
+    }
+    if (
+      !this.entranceStairEmitted &&
+      before.layer === 'street' &&
+      st.layer === 'mezz' &&
+      this.entranceStairSamples > 0
+    ) {
+      if (Number.isFinite(clearance)) {
+        this.entranceStairMin = Math.min(this.entranceStairMin, clearance);
+        this.entranceStairSamples++;
+      }
+      this.entranceStairEmitted = true;
+      emit(
+        this.ev({
+          type: 'stair_clearance',
+          path: 'entrance_stairs',
+          minClearance: Number(this.entranceStairMin.toFixed(3)),
+          samples: this.entranceStairSamples,
+          x: Number(st.px.toFixed(2)),
+          z: Number(st.pz.toFixed(2)),
+          layer: st.layer,
+        }),
+      );
+    }
+
+    const onPlatformStairs =
+      st.layer === 'mezz' && st.pz >= -2.0 && st.pz <= 8.0 && Math.abs(st.px) <= 2.2;
+    if (onPlatformStairs && Number.isFinite(clearance)) {
+      this.platformStairMin = Math.min(this.platformStairMin, clearance);
+      this.platformStairSamples++;
+    }
+    if (
+      !this.platformStairEmitted &&
+      before.layer === 'mezz' &&
+      st.layer === 'platform' &&
+      this.platformStairSamples > 0
+    ) {
+      if (Number.isFinite(clearance)) {
+        this.platformStairMin = Math.min(this.platformStairMin, clearance);
+        this.platformStairSamples++;
+      }
+      this.platformStairEmitted = true;
+      emit(
+        this.ev({
+          type: 'stair_clearance',
+          path: 'platform_stairs',
+          minClearance: Number(this.platformStairMin.toFixed(3)),
+          samples: this.platformStairSamples,
+          x: Number(st.px.toFixed(2)),
+          z: Number(st.pz.toFixed(2)),
+          layer: st.layer,
+        }),
+      );
+    }
+  }
+
   private detectCollision(before: PlayerSnap, after: PlayerSnap) {
     const intent = Math.hypot(
       this.rt.input.moveF * Math.cos(this.rt.state.angle),
@@ -370,10 +473,16 @@ export class SimHost {
   }
 }
 
-type PlayerSnap = { px: number; pz: number; angle: number; mapId: GameState['mapId'] };
+type PlayerSnap = {
+  px: number;
+  pz: number;
+  angle: number;
+  mapId: GameState['mapId'];
+  layer: GameState['layer'];
+};
 
 function snapshotPlayer(s: GameState): PlayerSnap {
-  return { px: s.px, pz: s.pz, angle: s.angle, mapId: s.mapId };
+  return { px: s.px, pz: s.pz, angle: s.angle, mapId: s.mapId, layer: s.layer };
 }
 
 function closestWaypoint(px: number, pz: number) {

@@ -35,6 +35,23 @@ export async function runScenarioRender(
     const types = events.map((e: { type: string }) => e.type);
     const missing = def.expectEvents?.filter((t) => !types.includes(t)) ?? [];
     const forbiddenSeen = def.forbidEvents?.filter((t) => types.includes(t)) ?? [];
+    const stairEvents = events.filter(
+      (e: { type: string; path?: string; minClearance?: number }) =>
+        e.type === 'stair_clearance',
+    ) as { path: string; minClearance: number }[];
+    const stairClearance = stairEvents.length
+      ? Object.fromEntries(stairEvents.map((e) => [e.path, e.minClearance]))
+      : undefined;
+    if (def.expectEvents?.includes('stair_clearance')) {
+      for (const requiredPath of ['entrance_stairs', 'platform_stairs'] as const) {
+        const ev = stairEvents.find((e) => e.path === requiredPath);
+        if (!ev) {
+          errors.push(`missing stair_clearance event for ${requiredPath}`);
+        } else if (ev.minClearance < 0.6) {
+          errors.push(`stair_clearance ${requiredPath} min ${ev.minClearance}m < 0.6m`);
+        }
+      }
+    }
 
     const state = await page.evaluate(() => window.__sfdoom.getState());
 
@@ -46,6 +63,7 @@ export async function runScenarioRender(
       ticks: state.tick,
       missingEvents: missing,
       forbiddenSeen,
+      ...(stairClearance ? { stairClearance } : {}),
       errors,
     };
   } catch (e) {
