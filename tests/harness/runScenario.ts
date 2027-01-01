@@ -2,8 +2,9 @@ import type { Page } from '@playwright/test';
 import * as fs from 'fs';
 import * as path from 'path';
 import type { GameEventName, ScenarioDef, ScenarioRunResult } from './types.ts';
+import { playtestArtifactRoot } from './paths.ts';
 
-export const ARTIFACT_ROOT = '/opt/cursor/artifacts/sf-doom-playtest';
+export const ARTIFACT_ROOT = playtestArtifactRoot();
 
 type SfDoom = {
   ready: boolean;

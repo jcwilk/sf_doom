@@ -1,4 +1,7 @@
 import { defineConfig } from '@playwright/test';
+import { playtestArtifactRoot } from './tests/harness/paths.ts';
+
+const artifactRoot = playtestArtifactRoot();
 
 export default defineConfig({
   testDir: 'tests',
@@ -8,7 +11,7 @@ export default defineConfig({
     trace: 'off',
     video: 'on',
   },
-  outputDir: '/opt/cursor/artifacts/sf-doom-playtest/test-results',
+  outputDir: `${artifactRoot}/test-results`,
   webServer: {
     command: 'npm run preview -- --host 127.0.0.1 --port 4173',
     port: 4173,

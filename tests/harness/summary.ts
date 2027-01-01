@@ -1,7 +1,9 @@
 import * as path from 'path';
 import * as fs from 'fs';
 import type { PlaytestSummary, ScenarioRunResult } from './types.ts';
-import { ARTIFACT_ROOT } from './runScenario.ts';
+import { playtestArtifactRoot } from './paths.ts';
+
+const ARTIFACT_ROOT = playtestArtifactRoot();
 
 export function writeSummary(runs: ScenarioRunResult[]): PlaytestSummary {
   const summary: PlaytestSummary = {

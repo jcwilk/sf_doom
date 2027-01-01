@@ -28,9 +28,11 @@ npm run playtest
 
 This builds the production bundle, serves it locally, runs every scenario at the required viewports (1280×720 @ DPR 1, 412×915 @ DPR 2.625, 360×780 @ DPR 3), and writes:
 
-- `/opt/cursor/artifacts/sf-doom-playtest/summary.json` — pass/fail per run + missing events
-- `/opt/cursor/artifacts/sf-doom-playtest/summary.md` — human-readable summary + screenshot paths
-- Per-step PNGs under `/opt/cursor/artifacts/sf-doom-playtest/<viewport>/<scenario>/`
+- `summary.json` — pass/fail per run + missing events
+- `summary.md` — human-readable summary + screenshot paths
+- Per-step PNGs under `<artifact-dir>/<viewport>/<scenario>/`
+
+Locally the default artifact dir is `/opt/cursor/artifacts/sf-doom-playtest`. In GitHub Actions CI, set `PLAYTEST_ARTIFACT_DIR=playwright-artifacts` (uploaded as a workflow artifact).
 
 Scenarios live in `tests/scenarios/` as data (steps, expected events like `train.boarded`, `photo.taken:mural`, screenshots). Extend `tests/scenarios/index.ts` to add cheap regression runs later.
 
