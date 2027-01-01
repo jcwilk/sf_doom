@@ -11,8 +11,9 @@ export async function assertViewportLayout(page: Page): Promise<LayoutAssertResu
 
   if (!m.gameHidden) errors.push('offscreen #game buffer is visible');
   if (m.overflowsViewport) errors.push('frame overflows viewport');
-  if (m.fillRatio < 0.88) {
-    errors.push(`frame fill ${m.fillRatio.toFixed(2)} < 0.88 of limiting dimension`);
+  const minFill = m.viewportW >= 800 ? 0.9 : 0.88;
+  if (m.fillRatio < minFill) {
+    errors.push(`frame fill ${m.fillRatio.toFixed(2)} < ${minFill} of limiting dimension`);
   }
   if (Math.abs(m.frameW - m.hudW) > 2 || Math.abs(m.frameH - m.hudH) > 2) {
     errors.push('hud canvas CSS size does not match frame');
