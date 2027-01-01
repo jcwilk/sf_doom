@@ -1,4 +1,5 @@
 import { VIEW_W, VIEW_H, FOV, EYE_Z } from './constants.ts';
+import { HAND_PHONE_H, HAND_PHONE_W, HAND_PHONE_X, HAND_PHONE_Y } from '../layout/viewOverlays.ts';
 import { rayWallIntersect, normalizeAngle } from './math.ts';
 import type { WallDef, SectorDef } from './map.ts';
 import { sampleTex, type TexAtlas } from './textures.ts';
@@ -223,10 +224,10 @@ function drawTrainWindows(data: Uint8ClampedArray, offset: number, sky: SkyColor
 }
 
 function drawHandPhone(data: Uint8ClampedArray, phone: TexAtlas) {
-  const pw = 96;
-  const ph = 128;
-  const baseX = Math.floor(VIEW_W * 0.66);
-  const baseY = VIEW_H - ph - 6;
+  const pw = HAND_PHONE_W;
+  const ph = HAND_PHONE_H;
+  const baseX = HAND_PHONE_X;
+  const baseY = HAND_PHONE_Y;
   for (let y = 0; y < ph; y++) {
     for (let x = 0; x < pw; x++) {
       const xx = baseX + x;

@@ -1,4 +1,5 @@
 import { VIEW_W, VIEW_H, STATUS_H, FRAME_H } from '../engine/constants.ts';
+import { MESSAGE_BAR_H, MESSAGE_BAR_W, MESSAGE_BAR_X, MESSAGE_BAR_Y } from '../layout/viewOverlays.ts';
 import type { GameState } from '../game/gameState.ts';
 import { currentMap, skyForTime } from '../game/gameState.ts';
 
@@ -41,9 +42,14 @@ export function drawHud(ctx: CanvasRenderingContext2D, state: GameState) {
 
   if (state.messageUntil > 0) {
     ctx.fillStyle = 'rgba(0,0,0,0.65)';
-    ctx.fillRect(8, VIEW_H - 36, w - 16, 28);
+    ctx.fillRect(MESSAGE_BAR_X, MESSAGE_BAR_Y, MESSAGE_BAR_W, MESSAGE_BAR_H);
     ctx.fillStyle = '#ff6';
-    ctx.fillText(state.message.slice(0, 70), 14, VIEW_H - 16);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(MESSAGE_BAR_X, MESSAGE_BAR_Y, MESSAGE_BAR_W, MESSAGE_BAR_H);
+    ctx.clip();
+    ctx.fillText(state.message.slice(0, 70), MESSAGE_BAR_X + 6, VIEW_H - 16);
+    ctx.restore();
   }
 }
 

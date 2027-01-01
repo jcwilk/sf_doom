@@ -33,6 +33,7 @@ export type ScenarioStep =
   | { type: 'waitForEvent'; event: GameEventName; timeoutMs?: number }
   | { type: 'dismissStart' }
   | { type: 'assertLayout' }
+  | { type: 'assertMessagePhoneNoOverlap' }
   | { type: 'assertMapOpaque' }
   | { type: 'setAngle'; angle: number }
   | { type: 'assertEventAbsent'; event: GameEventName }

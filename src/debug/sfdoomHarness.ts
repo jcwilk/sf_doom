@@ -13,6 +13,12 @@ import { setSeed, getSeed } from '../game/rng.ts';
 import type { GameRuntime } from '../game/runtime.ts';
 import { ALL_MAPS } from '../maps/maps.ts';
 import { VIEW_W, VIEW_H, STATUS_H, FRAME_H } from '../engine/constants.ts';
+import {
+  activePhoneRect,
+  messageBarRect,
+  rectsIntersect,
+  type Rect,
+} from '../layout/viewOverlays.ts';
 
 export interface SfDoomPublicState {
   mapId: string;
@@ -63,6 +69,7 @@ export interface SfDoomApi {
   setAngle: (rad: number) => void;
   waitForEvent: (event: GameEventName, timeoutMs?: number) => Promise<boolean>;
   getLayoutMetrics: () => LayoutMetrics;
+  getOverlayLayout: () => { message: Rect; phone: Rect; intersects: boolean };
   sampleHudPixel: (x: number, y: number) => [number, number, number, number];
 }
 
@@ -205,6 +212,11 @@ export function installSfDoomHarness(
     sampleHudPixel(x, y) {
       if (!dom) return [0, 0, 0, 255];
       return sampleCanvas(dom.hudCanvas, x, y);
+    },
+    getOverlayLayout() {
+      const message = messageBarRect();
+      const phone = activePhoneRect(rt.state.phoneRaised);
+      return { message, phone, intersects: rectsIntersect(message, phone) };
     },
   };
 

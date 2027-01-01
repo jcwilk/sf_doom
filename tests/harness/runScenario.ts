@@ -3,7 +3,11 @@ import * as fs from 'fs';
 import * as path from 'path';
 import type { GameEventName, ScenarioDef, ScenarioRunResult } from './types.ts';
 import { playtestArtifactRoot } from './paths.ts';
-import { assertTransitMapOpaque, assertViewportLayout } from './layoutAssert.ts';
+import {
+  assertMessagePhoneNoOverlap,
+  assertTransitMapOpaque,
+  assertViewportLayout,
+} from './layoutAssert.ts';
 
 export const ARTIFACT_ROOT = playtestArtifactRoot();
 
@@ -102,6 +106,11 @@ export async function runScenario(
         case 'assertLayout': {
           const layout = await assertViewportLayout(page);
           if (!layout.ok) layoutErrors.push(...layout.errors);
+          break;
+        }
+        case 'assertMessagePhoneNoOverlap': {
+          const overlap = await assertMessagePhoneNoOverlap(page);
+          if (!overlap.ok) layoutErrors.push(...overlap.errors);
           break;
         }
         case 'assertMapOpaque': {

@@ -30,6 +30,22 @@ export async function assertViewportLayout(page: Page): Promise<LayoutAssertResu
   return { ok: errors.length === 0, errors };
 }
 
+export async function assertMessagePhoneNoOverlap(page: Page): Promise<LayoutAssertResult> {
+  const errors: string[] = [];
+  await page.evaluate(() => {
+    window.__sfdoom.teleport('bart-car', 7, 2, 0);
+    window.__sfdoom.setInput({ moveF: 0 });
+    window.__sfdoom.tick(0.05);
+  });
+  const layout = await page.evaluate(() => window.__sfdoom.getOverlayLayout());
+  if (layout.intersects) {
+    errors.push(
+      `message bar intersects phone (message=${JSON.stringify(layout.message)} phone=${JSON.stringify(layout.phone)})`,
+    );
+  }
+  return { ok: errors.length === 0, errors };
+}
+
 export async function assertTransitMapOpaque(page: Page): Promise<LayoutAssertResult> {
   const errors: string[] = [];
   await page.evaluate(() => {
