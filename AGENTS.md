@@ -30,6 +30,7 @@ Current scenario set (`scenarios/registry.ts`):
 | `zombie_encounter` | Plaza zombie hazard / stun |
 | `nav_spine_integrity` | Waypoint spine never leaves nav volume (`forbidEvents: ['error']`) |
 | `map_and_sky` | Transit map overlay + time-of-day lighting buckets |
+| `ne_entrance_journey` | NE open pit → covered flight → unpaid mezz passage (no clip / near-wall) |
 
 ## Surface materials (swappable art)
 

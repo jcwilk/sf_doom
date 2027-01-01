@@ -32,7 +32,7 @@ export function primaryAreaAt(
   if (layer === 'mezz') return 'concourse_16th';
   // Street layer: check stairs pit first, then plazas, then street.
   if (px >= -33 && px <= -15 && pz >= -33 && pz <= -24) return 'stairs_16th';
-  if (px >= 20 && px <= 33 && pz >= 18 && pz <= 27) return 'stairs_16th';
+  if (px >= 21.1 && px <= 33.7 && pz >= 17.9 && pz <= 26.7) return 'stairs_16th';
   if ((px >= 8 && px <= 40 && pz >= 8 && pz <= 38) || (px >= -42 && px <= -8 && pz >= -42 && pz <= -8)) {
     return 'plaza_16th';
   }
