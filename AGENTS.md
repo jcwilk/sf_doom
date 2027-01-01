@@ -100,7 +100,9 @@ npm run build
 npm run scenario -- all --headless          # all scenarios, exit 0/1
 npm run scenario -- mission16_journey --headless --seed 42
 npm run capture -- mission16_journey --viewport=1280x720@1 --screenshots=at=boarded_train
-npm run playtest                            # build + headless scenarios + Playwright (layout + render smoke)
+npm run ci                                  # build + all headless scenarios (fast; primary CI gate)
+npm run playtest                            # ci + one short Playwright render smoke
+npm run playtest:full                       # full Playwright suite (mission16-slice walk + layouts; on demand)
 ```
 
 Outputs:
@@ -126,4 +128,4 @@ Layout/touch specs under `tests/scenarios/` drive `window.__sfdoom` for **UI/lay
 
 ## CI
 
-Pull requests run `npm run playtest`: TypeScript build, all headless scenarios, then Playwright (layout tests + render smoke).
+Pull requests run `npm run playtest`: build, **`npm run scenario -- all --headless`** (journey + zombie bump + map/sky + nav spine), then **one** Playwright file (`tests/render-smoke.spec.ts`). Full browser walkthrough is `playtest:full` / `mission16-slice`, not CI.

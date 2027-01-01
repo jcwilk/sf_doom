@@ -135,12 +135,13 @@ if (scenarioId === 'areas') {
       (v) => {
         window.__sfdoom.reset(42);
         if (v.mapId === 'bart-car') {
-          window.__sfdoom.teleport('bart-car', 0, 0, v.yaw);
+          window.__sfdoom.teleport('train_car');
+          window.__sfdoom.tick(6);
         } else {
           window.__sfdoom.teleport({ x: v.x, z: v.z, yaw: v.yaw });
         }
         window.__sfdoom.setTimeOfDay(0.42);
-        window.__sfdoom.tick(8);
+        window.__sfdoom.tick(12);
       },
       view,
     );

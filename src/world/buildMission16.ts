@@ -1,6 +1,7 @@
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { Scene } from '@babylonjs/core/scene';
 import {
   registerMission16Colliders,
@@ -92,11 +93,11 @@ function addFacade(scene: Scene, lit: Mesh[], slot: (typeof FACADE_WALLS)[0]) {
   const sector: SectorId = 'street';
   if (slot.arm === 'mission_w') {
     x = facadeMissionWestX() - 0.05;
-    rotY = Math.PI / 2;
+    rotY = -Math.PI / 2;
     plane.position.set(x, slot.height / 2, z);
   } else if (slot.arm === 'mission_e') {
     x = facadeMissionEastX() + 0.05;
-    rotY = -Math.PI / 2;
+    rotY = Math.PI / 2;
     plane.position.set(x, slot.height / 2, z);
   } else if (slot.arm === '16th_n') {
     z = facade16thNorthZ() + 0.05;
@@ -110,6 +111,7 @@ function addFacade(scene: Scene, lit: Mesh[], slot: (typeof FACADE_WALLS)[0]) {
   plane.rotation.y = rotY;
   if (slot.mirror) plane.scaling.x = -1;
   plane.material = surfaceMaterial(scene, slot.facade, sector, slot.id);
+  (plane.material as StandardMaterial).backFaceCulling = false;
   tag(plane, sector);
   lit.push(plane);
 }
@@ -141,11 +143,35 @@ function buildStreets(scene: Scene, lit: Mesh[]) {
 }
 
 function buildEntrances(scene: Scene, lit: Mesh[]) {
-  const pitWall = (cx: number, cz: number, sx: number, sz: number) =>
-    ground(scene, lit, `pit${cx}${cz}`, cx, cz, sx, sz, -0.4, 'bart_entrance_wall', 'plaza');
+  const pitFloor = (cx: number, cz: number, sx: number, sz: number, y: number) =>
+    ground(scene, lit, `pit${cx}${cz}y${y}`, cx, cz, sx, sz, y, 'bart_entrance_wall', 'plaza');
 
-  pitWall((NE_PIT.minX + NE_PIT.maxX) / 2, (NE_PIT.minZ + NE_PIT.maxZ) / 2, NE_PIT.maxX - NE_PIT.minX, NE_PIT.maxZ - NE_PIT.minZ);
-  pitWall((SW_PIT.minX + SW_PIT.maxX) / 2, (SW_PIT.minZ + SW_PIT.maxZ) / 2, SW_PIT.maxX - SW_PIT.minX, SW_PIT.maxZ - SW_PIT.minZ);
+  pitFloor(
+    (NE_PIT.minX + NE_PIT.maxX) / 2,
+    (NE_PIT.minZ + NE_PIT.maxZ) / 2,
+    NE_PIT.maxX - NE_PIT.minX,
+    NE_PIT.maxZ - NE_PIT.minZ,
+    -0.45,
+  );
+  pitFloor(
+    (SW_PIT.minX + SW_PIT.maxX) / 2,
+    (SW_PIT.minZ + SW_PIT.maxZ) / 2,
+    SW_PIT.maxX - SW_PIT.minX,
+    SW_PIT.maxZ - SW_PIT.minZ,
+    -0.5,
+  );
+
+  const pitWall = (name: string, sx: number, sy: number, sz: number, x: number, z: number) =>
+    boxSurf(scene, lit, name, sx, sy, sz, x, sy / 2, z, 'bart_entrance_wall', 'plaza');
+
+  const swCx = (SW_PIT.minX + SW_PIT.maxX) / 2;
+  const swCz = (SW_PIT.minZ + SW_PIT.maxZ) / 2;
+  const swW = SW_PIT.maxX - SW_PIT.minX;
+  const swD = SW_PIT.maxZ - SW_PIT.minZ;
+  pitWall('swPitN', swW + 0.3, 2.8, 0.35, swCx, SW_PIT.maxZ + 0.2);
+  pitWall('swPitS', swW + 0.3, 3.2, 0.35, swCx, SW_PIT.minZ - 0.2);
+  pitWall('swPitW', 0.35, 3, swD, SW_PIT.minX - 0.15, swCz);
+  pitWall('swPitE', 0.35, 2.6, swD, SW_PIT.maxX + 0.15, swCz);
 
   const mosaic = MeshBuilder.CreatePlane('neMosaic', { width: 10, height: 2.2 }, scene);
   mosaic.position.set(NE_PIT.minX - 0.5, 1.1, (NE_PIT.minZ + NE_PIT.maxZ) / 2);
@@ -174,12 +200,19 @@ function buildEntrances(scene: Scene, lit: Mesh[]) {
   railPanel('railNeE', NE_PIT.maxX - 1, (NE_PIT.minZ + NE_PIT.maxZ) / 2, 8, Math.PI / 2);
   railPanel('railSw', (SW_PIT.minX + SW_PIT.maxX) / 2, SW_PIT.minZ + 1.5, 7, 0);
 
-  for (let s = 0; s < 10; s++) {
-    const t = s / 10;
-    const sx = SW_PIT.minX + (SW_PIT.maxX - SW_PIT.minX) * t;
-    const sz = SW_PIT.maxZ - (SW_PIT.maxZ - SW_PIT.minZ) * t * 0.85;
-    ground(scene, lit, `swSt${s}`, sx, sz, 2.8, 1.1, -0.35 - s * 0.75, 'stairs_step', 'stairs');
+  for (let s = 0; s < 14; s++) {
+    const t = s / 14;
+    const sx = SW_PIT.minX + 3 + (SW_PIT.maxX - SW_PIT.minX - 6) * t;
+    const sz = SW_PIT.maxZ - 1.4 - (SW_PIT.maxZ - SW_PIT.minZ - 2.8) * t;
+    const drop = -0.52 - s * 0.48;
+    boxSurf(scene, lit, `swSt${s}`, 2.4, 0.2, 0.95, sx, drop + 0.1, sz, 'stairs_step', 'stairs');
   }
+
+  const railCap = (name: string, sx: number, sy: number, sz: number, x: number, y: number, z: number) =>
+    boxSurf(scene, lit, name, sx, sy, sz, x, y, z, 'metal_dark', 'plaza');
+  railCap('swRailTopW', swW + 0.5, 0.08, 0.22, swCx, 1.18, SW_PIT.minZ + 0.4);
+  railCap('swRailTopE', swW + 0.5, 0.08, 0.22, swCx, 1.18, SW_PIT.maxZ - 0.35);
+  railCap('swRailTopS', 0.22, 0.08, swD + 0.4, SW_PIT.minX + 0.35, 1.15, swCz);
 }
 
 function buildMural(scene: Scene, lit: Mesh[]) {
@@ -192,24 +225,35 @@ function buildMural(scene: Scene, lit: Mesh[]) {
 }
 
 function buildStation(scene: Scene, lit: Mesh[]) {
-  const mezzLen = 36;
-  const mezzZ = (PLATFORM_Z_MIN - 6 + PLATFORM_Z_MAX) / 2 - 8;
-  ground(scene, lit, 'mezzFloor', 0, mezzZ, 34, mezzLen, MEZZ_Y, 'platform_floor', 'concourse');
-  boxSurf(scene, lit, 'mezzCeil', 34, 0.25, mezzLen, 0, MEZZ_Y + 4.8, mezzZ, 'station_wall_tile', 'concourse');
+  const mezzLen = 34;
+  const mezzZ = -4;
+  ground(scene, lit, 'mezzFloor', 0, mezzZ, 32, mezzLen, MEZZ_Y, 'bart_tile', 'concourse');
+  boxSurf(scene, lit, 'mezzCeil', 32, 0.2, mezzLen, 0, MEZZ_Y + 4.6, mezzZ, 'platform_ceiling', 'concourse');
 
-  for (let i = 0; i < 8; i++) {
-    const az = mezzZ - mezzLen / 2 + i * 4.5 + 2;
-    boxSurf(scene, lit, `arch${i}`, 30, 0.35, 3.5, 0, MEZZ_Y + 3.2, az, 'concrete_station', 'concourse');
+  for (let i = 0; i < 9; i++) {
+    const az = mezzZ - mezzLen / 2 + i * 3.8 + 1.8;
+    for (const side of [-1, 1] as const) {
+      const arch = MeshBuilder.CreatePlane(`arch${i}${side}`, { width: 3.2, height: 1.4 }, scene);
+      arch.position.set(side * 15.5, MEZZ_Y + 3.8, az);
+      arch.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
+      arch.material = surfaceMaterial(scene, 'concrete_station', 'concourse', `arch${i}`);
+      tag(arch, 'concourse');
+      lit.push(arch);
+    }
   }
 
-  boxSurf(scene, lit, 'mezzW', 0.7, 4.5, mezzLen, -17, MEZZ_Y + 2, mezzZ, 'station_wall_tile', 'concourse');
-  boxSurf(scene, lit, 'mezzE', 0.7, 4.5, mezzLen, 17, MEZZ_Y + 2, mezzZ, 'station_wall_tile', 'concourse');
+  boxSurf(scene, lit, 'mezzW', 0.55, 4.4, mezzLen, -16, MEZZ_Y + 2.1, mezzZ, 'station_wall_tile', 'concourse');
+  boxSurf(scene, lit, 'mezzE', 0.55, 4.4, mezzLen, 16, MEZZ_Y + 2.1, mezzZ, 'station_wall_tile', 'concourse');
 
-  const gate = MeshBuilder.CreatePlane('fareGateBank', { width: 9, height: 2.4 }, scene);
-  gate.position.set(0, MEZZ_Y + 1.3, -10.7);
+  const gate = MeshBuilder.CreatePlane('fareGateBank', { width: 9, height: 2.5 }, scene);
+  gate.position.set(0, MEZZ_Y + 1.35, -10.7);
+  gate.rotation.y = Math.PI;
   gate.material = surfaceMaterial(scene, 'fare_gate', 'concourse', 'fareGate');
   tag(gate, 'concourse');
   lit.push(gate);
+
+  const booth = boxSurf(scene, lit, 'agentBooth', 2.2, 2.6, 1.4, 6.5, MEZZ_Y + 1.3, -11.2, 'station_wall_tile', 'concourse');
+  booth.metadata = { ...(booth.metadata ?? {}), sector: 'concourse' };
 
   const platLen = PLATFORM_Z_MAX - PLATFORM_Z_MIN;
   const platZ = (PLATFORM_Z_MIN + PLATFORM_Z_MAX) / 2;
@@ -226,23 +270,55 @@ function buildStation(scene: Scene, lit: Mesh[]) {
   tag(sign, 'platform');
   lit.push(sign);
 
-  for (let s = 0; s < 6; s++) {
-    ground(scene, lit, `platSt${s}`, 0, -6 - s * 1.2, 2.5, 1.1, MEZZ_Y - 0.35 - s * 0.9, 'stairs_step', 'stairs');
+  const platStZ = -11.8;
+  for (let s = 0; s < 8; s++) {
+    ground(scene, lit, `platSt${s}`, 0, platStZ - s * 0.72, 2.3, 0.85, MEZZ_Y - 0.15 - s * 0.82, 'stairs_step', 'stairs');
+  }
+
+  for (const side of [-1, 1] as const) {
+    ground(scene, lit, `trackBed${side}`, side * 6.2, platZ, 4.2, platLen * 0.85, PLATFORM_Y - 1.45, 'asphalt', 'platform');
+    boxSurf(scene, lit, `trackWall${side}`, 0.5, 2.8, platLen * 0.8, side * 4.6, PLATFORM_Y - 0.6, platZ, 'concrete_station', 'platform');
   }
 }
 
+function buildSky(scene: Scene): Mesh {
+  const sky = MeshBuilder.CreateSphere('skyDome', { diameter: 400, segments: 32, sideOrientation: Mesh.DOUBLESIDE }, scene);
+  sky.isPickable = false;
+  sky.infiniteDistance = true;
+  sky.scaling.set(1, 0.62, 1);
+  sky.position.y = 24;
+  const mat = new StandardMaterial('skyMat', scene);
+  mat.disableLighting = true;
+  mat.backFaceCulling = false;
+  mat.emissiveColor.set(0.58, 0.76, 0.98);
+  mat.diffuseColor.set(0, 0, 0);
+  const grad = MeshBuilder.CreateDisc('skyHorizon', { radius: 280, tessellation: 48, sideOrientation: Mesh.DOUBLESIDE }, scene);
+  grad.rotation.x = Math.PI / 2;
+  grad.position.y = -2;
+  grad.parent = sky;
+  const gmat = new StandardMaterial('skyHorizonMat', scene);
+  gmat.disableLighting = true;
+  gmat.emissiveColor.set(0.82, 0.84, 0.78);
+  gmat.diffuseColor.set(0, 0, 0);
+  gmat.alpha = 0.55;
+  grad.material = gmat;
+  sky.material = mat;
+  sky.isVisible = true;
+  return sky;
+}
+
 function buildTrain(scene: Scene, lit: Mesh[], trainRoot: TransformNode) {
-  trainRoot.position.set(0, PLATFORM_Y, -8);
-  const shellSide = MeshBuilder.CreatePlane('trainSide', { width: 22, height: 2.8 }, scene);
-  shellSide.position.set(0, 1.5, -6.5);
-  shellSide.rotation.y = Math.PI;
+  trainRoot.position.set(0, PLATFORM_Y, -7.2);
+  const shellSide = MeshBuilder.CreatePlane('trainSide', { width: 18, height: 2.85 }, scene);
+  shellSide.position.set(0, 1.45, 0.3);
+  shellSide.rotation.y = 0;
   shellSide.material = surfaceMaterial(scene, 'train_side', 'platform', 'trainSide');
   shellSide.parent = trainRoot;
   tag(shellSide, 'platform');
   lit.push(shellSide);
 
   const front = MeshBuilder.CreatePlane('trainFront', { width: 2.6, height: 2.6 }, scene);
-  front.position.set(0, 1.4, -7.8);
+  front.position.set(0, 1.4, -8.2);
   front.material = surfaceMaterial(scene, 'train_front', 'platform', 'trainFront');
   front.parent = trainRoot;
   tag(front, 'platform');
@@ -282,6 +358,7 @@ function placeSprites(scene: Scene, lit: Mesh[], props: PropBillboard[]) {
 
 export interface WorldRefs {
   trainRoot: TransformNode;
+  skyDome: Mesh;
   tunnelLights: Mesh[];
   doorPanels: Mesh[];
   litMeshes: Mesh[];
@@ -293,6 +370,7 @@ export function buildMission16World(scene: Scene): WorldRefs {
   const litMeshes: Mesh[] = [];
   const propBillboards: PropBillboard[] = [];
 
+  const skyDome = buildSky(scene);
   buildStreets(scene, litMeshes);
   for (const f of FACADE_WALLS) addFacade(scene, litMeshes, f);
   buildMural(scene, litMeshes);
@@ -304,5 +382,5 @@ export function buildMission16World(scene: Scene): WorldRefs {
   placeSprites(scene, litMeshes, propBillboards);
 
   const tunnelLights: Mesh[] = [];
-  return { trainRoot, tunnelLights, doorPanels, litMeshes, propBillboards };
+  return { trainRoot, skyDome, tunnelLights, doorPanels, litMeshes, propBillboards };
 }

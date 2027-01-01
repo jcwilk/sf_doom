@@ -1,5 +1,4 @@
 import type { AreaName } from '../events/catalog.ts';
-import { PLATFORM_Z_MAX, PLATFORM_Z_MIN } from '../world/level16.ts';
 
 export interface AreaBox {
   id: AreaName;
@@ -12,8 +11,8 @@ export interface AreaBox {
 
 export const AREAS: AreaBox[] = [
   { id: 'train_car', minX: -3, maxX: 3, minZ: -14, maxZ: -6, priority: 60 },
-  { id: 'platform_16th', minX: -14, maxX: 14, minZ: PLATFORM_Z_MIN, maxZ: PLATFORM_Z_MAX, priority: 50 },
-  { id: 'concourse_16th', minX: -18, maxX: 18, minZ: -20, maxZ: PLATFORM_Z_MIN + 2, priority: 40 },
+  { id: 'platform_16th', minX: -14, maxX: 14, minZ: -2, maxZ: 10, priority: 50 },
+  { id: 'concourse_16th', minX: -18, maxX: 18, minZ: -20, maxZ: -2, priority: 40 },
   { id: 'stairs_16th', minX: -40, maxX: 36, minZ: -40, maxZ: -8, priority: 30 },
   {
     id: 'plaza_16th',

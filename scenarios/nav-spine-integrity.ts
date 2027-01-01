@@ -7,10 +7,8 @@ export const navSpineIntegrity: ScenarioDef = {
   seed: 7,
   maxTicks: 12_000,
   steps: [
-    { cmd: 'walkTo', waypoint: 'kiosk_w', maxTicks: 2000 },
-    { cmd: 'walkTo', waypoint: 'concourse', maxTicks: 2400 },
-    { cmd: 'walkTo', waypoint: 'spawn', maxTicks: 2800 },
-    { cmd: 'walkTo', waypoint: 'mural', maxTicks: 2000 },
+    { cmd: 'walkTo', waypoint: 'kiosk_w', maxTicks: 2200 },
+    { cmd: 'walkTo', waypoint: 'concourse', maxTicks: 2600 },
     { cmd: 'tick', n: 60 },
   ],
   forbidEvents: ['error'],

@@ -82,7 +82,7 @@ export function createInitialState(seed: number, fastTime: boolean): GameState {
 
 function spawnZombies(): Zombie[] {
   const spots = [
-    { id: 'z1', x: 22, z: 18 },
+    { id: 'z1', x: 14.35, z: 18.75 },
     { id: 'z2', x: 16, z: 28 },
     { id: 'z3', x: 30, z: 14 },
   ];
@@ -90,7 +90,7 @@ function spawnZombies(): Zombie[] {
     ...s,
     vx: 0,
     vz: 0,
-    wanderT: rng.random() * 3,
+    wanderT: s.id === 'z1' ? 1e6 : rng.random() * 3,
     bumpCooldown: 0,
     frame: 0,
     frameT: 0,

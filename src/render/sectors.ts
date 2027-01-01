@@ -1,6 +1,4 @@
 /** Sector-like area brightness (0–1); combined with distance bands and time of day. */
-import { PLATFORM_Z_MIN } from '../world/level16.ts';
-
 export type SectorId =
   | 'street'
   | 'plaza'
@@ -21,8 +19,8 @@ export const SECTOR_BRIGHTNESS: Record<SectorId, number> = {
 };
 
 export function sectorAt(px: number, pz: number): SectorId {
-  if (Math.abs(px) < 5 && pz >= PLATFORM_Z_MIN - 1 && pz < 52) return 'platform';
-  if (Math.abs(px) < 18 && pz < PLATFORM_Z_MIN && pz > -22) return 'concourse';
+  if (Math.abs(px) < 5 && pz >= -2 && pz <= 8) return 'platform';
+  if (Math.abs(px) < 18 && pz < -2 && pz > -22) return 'concourse';
   if (pz < -8 && pz > -42 && px < 40) return 'stairs';
   if (
     (px > 6 && pz > 6 && pz < 40) ||

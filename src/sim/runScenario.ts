@@ -1,7 +1,7 @@
 import type { ScenarioDef } from '../../scenarios/types.ts';
 import type { SimEventType } from '../events/catalog.ts';
 import { SimHost } from './host.ts';
-import { eventsSnapshot } from '../events/bus.ts';
+import { clearEvents, eventsSnapshot } from '../events/bus.ts';
 import { executeScenarioStep } from './scenarioStep.ts';
 
 export interface ScenarioResult {
@@ -14,6 +14,7 @@ export interface ScenarioResult {
 }
 
 export function runScenarioHeadless(def: ScenarioDef): ScenarioResult {
+  clearEvents();
   const host = new SimHost({ seed: def.seed ?? 42, fastTime: true });
   const maxTicks = def.maxTicks ?? 5000;
   const ticksRun = { n: 0 };

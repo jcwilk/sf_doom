@@ -9,32 +9,32 @@
     {
       "file": "area-street.png",
       "area": "street",
-      "tick": 32
+      "tick": 36
     },
     {
       "file": "area-plaza.png",
       "area": "plaza",
-      "tick": 29
+      "tick": 33
     },
     {
       "file": "area-stairs.png",
       "area": "stairs",
-      "tick": 29
+      "tick": 33
     },
     {
       "file": "area-concourse.png",
       "area": "concourse",
-      "tick": 29
+      "tick": 33
     },
     {
       "file": "area-platform.png",
       "area": "platform",
-      "tick": 29
+      "tick": 33
     },
     {
       "file": "area-train.png",
       "area": "train",
-      "tick": 29
+      "tick": 39
     }
   ]
 }

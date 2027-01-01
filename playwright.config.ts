@@ -5,7 +5,7 @@ const artifactRoot = playtestArtifactRoot();
 
 export default defineConfig({
   testDir: 'tests',
-  timeout: 300_000,
+  timeout: 120_000,
   use: {
     baseURL: 'http://127.0.0.1:4173/sf_doom/',
     trace: 'off',

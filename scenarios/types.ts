@@ -10,6 +10,7 @@ export type ScenarioCommand =
   | { cmd: 'setTimeOfDay'; t: number }
   | { cmd: 'setTrainRideSeconds'; sec: number }
   | { cmd: 'setTimeScale'; scale: number }
+  | { cmd: 'setYaw'; yaw: number }
   | { cmd: 'waitEvent'; type: SimEventType; timeoutTicks?: number };
 
 export interface ScenarioDef {

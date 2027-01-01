@@ -72,12 +72,18 @@ function facadeWall(arm: FacadeSlot['arm'], along: number, width: number, height
   };
 }
 
-/** Continuous street walls — repeat/mirror the four Mission facades. */
+/** Continuous street walls — tiled segments with slight overlap along Mission. */
 export const FACADE_WALLS: FacadeSlot[] = [
-  ...[14, 32, 52, 72, 95].map((z, i) => facadeWall('mission_w', z, 16 + (i % 2) * 2, 11 + (i % 3) * 3, i)),
-  ...[-32, -12, 8, 28, 48, 68].map((z, i) => facadeWall('mission_e', z, 17 + (i % 2) * 3, 10 + (i % 2) * 4, i + 1)),
-  ...[18, 36].map((x, i) => facadeWall('16th_n', x, 14, 10, i + 2)),
-  ...[-28, -8, 12, 32].map((x, i) => facadeWall('16th_s', x, 15, 9 + (i % 2) * 2, i)),
+  ...Array.from({ length: 17 }, (_, i) => {
+    const z = -78 + i * 10;
+    return facadeWall('mission_w', z, 11.5, 9 + (i % 5), i);
+  }),
+  ...Array.from({ length: 17 }, (_, i) => {
+    const z = -74 + i * 10;
+    return facadeWall('mission_e', z, 12, 10 + (i % 4), i + 3);
+  }),
+  ...[14, 28, 42, 56].map((x, i) => facadeWall('16th_n', x, 13, 10 + (i % 2) * 2, i + 2)),
+  ...[-36, -20, -4, 12, 28, 44].map((x, i) => facadeWall('16th_s', x, 14, 9 + (i % 3), i)),
 ];
 
 export type SpriteKind =
@@ -129,18 +135,20 @@ export const CAPTURE_VIEWS: Record<
   string,
   { x: number; z: number; yaw: number; label: string; mapId?: '16th-plaza' | 'bart-car' }
 > = {
-  street: { x: -11, z: 22, yaw: -Math.PI / 2 + 0.1, label: 'Mission St southbound' },
+  street: { x: -9.8, z: 14, yaw: Math.PI + 0.04, label: 'Mission St — west facades + southbound' },
   plaza: { x: 22, z: 22, yaw: Math.PI * 0.85, label: 'NE plaza + entrance pit' },
-  stairs: { x: -26, z: -30, yaw: -0.45, label: 'SW BART entrance' },
-  concourse: { x: 0, z: -11, yaw: Math.PI / 2, label: 'Fare gate bank' },
-  platform: { x: 0, z: 2, yaw: Math.PI / 2, label: 'Island platform' },
-  train: { x: 0, z: -2, yaw: Math.PI / 2, label: 'Train interior', mapId: 'bart-car' },
+  stairs: { x: -21.5, z: -12.5, yaw: -2.15, label: 'SW BART entrance pit' },
+  concourse: { x: 4.5, z: -11.4, yaw: Math.PI + 0.35, label: 'Fare gates + mezzanine arches' },
+  platform: { x: 1.2, z: -0.8, yaw: -Math.PI / 2 + 0.12, label: 'Platform + BART train' },
+  train: { x: 0, z: 0.4, yaw: Math.PI + 0.35, label: 'Train car interior', mapId: 'bart-car' },
 };
 
 function buildingColliders(): Aabb[] {
   const out: Aabb[] = [];
   const depth = 1.1;
   for (const f of FACADE_WALLS) {
+    // 16th-arm facades are visual streetwalls; collision blocks plaza paths (see LAYOUT_SPEC).
+    if (f.arm === '16th_n' || f.arm === '16th_s') continue;
     let minX = 0;
     let maxX = 0;
     let minZ = 0;
@@ -199,11 +207,11 @@ export function facadeMissionEastX() {
 }
 
 export function facade16thNorthZ() {
-  return ROAD_HALF + SIDEWALK_W + 3;
+  return ROAD_HALF + 3.5;
 }
 
 export function facade16thSouthZ() {
-  return -(ROAD_HALF + SIDEWALK_W + 3);
+  return -(ROAD_HALF + 3.5);
 }
 
 /** @deprecated */ export function sidewalkWestX() {

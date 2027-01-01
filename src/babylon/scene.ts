@@ -7,6 +7,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { buildMission16World } from '../world/buildMission16.ts';
+import { PLATFORM_Z_MIN } from '../world/level16.ts';
 import { pushCircle } from '../world/collision.ts';
 import { spriteTexture } from '../textures/sprites.ts';
 import { makeZombieFrames } from '../textures/sprites.ts';
@@ -117,10 +118,17 @@ export function createGameScene(canvas: HTMLCanvasElement): GameScene {
   function syncFromState(state: GameState) {
     const tod = todLighting(state.timeOfDay);
     scene.clearColor = new Color4(tod.sky[0], tod.sky[1], tod.sky[2], 1);
+    const skyMat = world.skyDome.material as StandardMaterial;
+    skyMat.emissiveColor.set(
+      tod.sky[0] * 0.92 + tod.fog[0] * 0.08,
+      tod.sky[1] * 0.92 + tod.fog[1] * 0.08,
+      tod.sky[2] * 0.92 + tod.fog[2] * 0.08,
+    );
+    world.skyDome.isVisible = state.mapId === '16th-plaza' && state.py > -1.5;
 
-    const px = state.mapId === 'bart-car' ? state.px : state.px;
-    const pz = state.mapId === 'bart-car' ? state.pz : state.pz;
-    const py = state.mapId === 'bart-car' ? -11.85 : state.py;
+    const px = state.px;
+    const pz = state.pz;
+    const py = state.py;
 
     aimHorizontal(px, py, pz, state.angle);
 
@@ -175,11 +183,20 @@ export function createGameScene(canvas: HTMLCanvasElement): GameScene {
     }
 
     const inCar = state.mapId === 'bart-car';
+    const onPlatform = state.mapId === '16th-plaza' && pz > PLATFORM_Z_MIN - 2 && pz < 8;
     const ride = state.trainRiding && inCar;
+    world.trainRoot.setEnabled(true);
     world.trainRoot.getChildMeshes().forEach((m) => {
-      if (m.name === 'trainShell') m.isVisible = !inCar;
-      else m.isVisible = inCar || m.name.startsWith('door');
+      const ext = m.name === 'trainSide' || m.name === 'trainFront';
+      const interior =
+        m.name.startsWith('car') || m.name === 'carFloor' || m.name === 'carCeil' || m.name.startsWith('carWall');
+      const door = m.name.startsWith('door');
+      if (inCar) m.isVisible = interior || door;
+      else m.isVisible = ext || door;
     });
+    if (!inCar) {
+      world.trainRoot.position.set(0, -13.5, onPlatform ? -7.2 : -9);
+    }
     world.doorPanels.forEach((d, i) => {
       d.scaling.x = state.trainDoorsClosed ? 0.15 : 1;
       d.position.x = (i === 0 ? -1.55 : 1.55) * (state.trainDoorsClosed ? 0.3 : 1);

@@ -53,6 +53,9 @@ export function executeScenarioStep(
     case 'setTimeScale':
       host.rt.timeScale = step.scale;
       break;
+    case 'setYaw':
+      host.rt.state.angle = step.yaw;
+      break;
     case 'waitEvent': {
       const ok = host.runUntil(
         (ev) => ev.some((e) => e.type === step.type),

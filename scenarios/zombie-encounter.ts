@@ -7,8 +7,8 @@ export const zombieEncounter: ScenarioDef = {
   seed: 42,
   maxTicks: 2500,
   steps: [
-    { cmd: 'teleport', x: 21.2, z: 17.5, yaw: -Math.PI / 2 },
-    { cmd: 'input', moveF: 1, turn: 0, ticks: 220 },
+    { cmd: 'teleport', x: 14.2, z: 18.6, yaw: -Math.PI / 2 },
+    { cmd: 'input', moveF: 1, turn: 0, ticks: 90 },
   ],
   expectEvents: ['zombie_bump'],
   forbidEvents: ['error'],

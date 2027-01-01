@@ -192,6 +192,21 @@ export async function runScenario(
           await page.waitForTimeout(120);
           break;
         }
+        case 'walkTo': {
+          const maxTicks = step.maxTicks ?? 3000;
+          await page.evaluate(
+            ({ waypoint, maxTicks }) => {
+              window.__sfdoom.walkTo(waypoint);
+              for (let i = 0; i < maxTicks; i++) {
+                window.__sfdoom.tick(1);
+                const walking = (window.__sfdoom.host as { isWalkingActive: () => boolean }).isWalkingActive();
+                if (!walking) break;
+              }
+            },
+            { waypoint: step.waypoint, maxTicks },
+          );
+          break;
+        }
         case 'approach': {
           const max = step.maxSteps ?? 120;
           const within = step.within ?? 1.75;

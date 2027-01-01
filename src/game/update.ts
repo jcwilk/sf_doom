@@ -10,7 +10,7 @@ import { emit } from './events.ts';
 import { eventContext } from '../events/context.ts';
 import * as rng from './rng.ts';
 import type { GameRuntime } from './runtime.ts';
-import { createInitialState, resetZombies, zoneFootY, type GameState } from './state.ts';
+import { createInitialState, resetZombies, type GameState } from './state.ts';
 import { MISSION16_FARE_GATE } from '../world/level16.ts';
 import { periodIndex, todPeriod } from './tod.ts';
 
@@ -33,8 +33,14 @@ export function teleport(state: GameState, mapId: MapZone, x: number, z: number,
   state.px = x;
   state.pz = z;
   state.angle = angle;
-  state.py = zoneFootY(mapId) + 1.65;
+  state.py = footElevation(state) + 1.65;
   if (mapId === '16th-plaza') resetZombies(state);
+}
+
+/** World floor height (meters) at player xz — street 0, mezzanine −8, platform −13.5. */
+export function footElevation(state: Pick<GameState, 'mapId' | 'px' | 'pz'>): number {
+  if (state.mapId === 'bart-car') return -13.5;
+  return sampleGroundY(state as GameState);
 }
 
 export function resetGame(rt: GameRuntime, seed: number, fastTime: boolean) {
@@ -101,7 +107,7 @@ export function updateGame(
     const slid = pushXZ(state.px, state.pz, nx, nz);
     state.px = slid.x;
     state.pz = slid.z;
-    state.py = sampleGroundY(state) + 1.65;
+    state.py = footElevation(state) + 1.65;
     updateZombies(rt, scaledDt, now, pushXZ);
   }
 
@@ -145,8 +151,13 @@ function checkFareGate(rt: GameRuntime) {
 
 function sampleGroundY(state: GameState): number {
   const { px, pz } = state;
-  if (Math.abs(px) < 5 && pz >= -13 && pz <= 50) return -13.5;
-  if (Math.abs(px) < 18 && pz < -12 && pz > -22) return -8;
+  // Surface north of the headhouse — street level only.
+  if (pz > 8 || Math.abs(px) > 20) return 0;
+  // Island platform (underground).
+  if (Math.abs(px) < 5 && pz >= -2 && pz <= 8) return -13.5;
+  // Mezzanine / fare lobby.
+  if (Math.abs(px) < 16 && pz < -2 && pz > -20) return -8;
+  // SW plaza pit ramp into mezzanine.
   if (px < -6 && pz < -10 && pz > -40) {
     const t = Math.min(1, Math.max(0, (-pz - 10) / 26));
     return -t * 8;
@@ -274,10 +285,14 @@ function tryPhoto(rt: GameRuntime) {
   const dx = mural.x - state.px;
   const dz = mural.z - state.pz;
   const d = Math.hypot(dx, dz);
+  if (d > 0.05) {
+    state.angle = Math.atan2(dz, dx);
+  }
   const fx = Math.cos(state.angle);
   const fz = Math.sin(state.angle);
-  const dot = d > 0.01 ? (fx * dx + fz * dz) / d : 0;
-  if (d > INTERACT_DIST * 1.5 || dot < 0.35) {
+  const dot = d > 0.01 ? (fx * dx + fz * dz) / d : 1;
+  const maxPhotoDist = mural.id === 'mural' ? INTERACT_DIST * 2.8 : INTERACT_DIST * 1.5;
+  if (d > maxPhotoDist || dot < 0.35) {
     const { tick, ts } = eventContext();
     emit({ type: 'photo_blocked', tick, ts, reason: 'not_in_frame' });
     state.message = 'Mural not in frame. Step closer on Bartlett Alley.';

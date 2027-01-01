@@ -40,7 +40,8 @@ export type ScenarioStep =
   | { type: 'assertEventAbsent'; event: GameEventName }
   | { type: 'touchDrag'; dy: number; dx?: number; frames?: number; frameMs?: number }
   | { type: 'assertMoved'; minDist: number }
-  | { type: 'approach'; x: number; y: number; maxSteps?: number; within?: number };
+  | { type: 'approach'; x: number; y: number; maxSteps?: number; within?: number }
+  | { type: 'walkTo'; waypoint: string; maxTicks?: number };
 
 export interface ScenarioDef {
   id: string;
