@@ -1,5 +1,6 @@
 #!/usr/bin/env npx tsx
 import { chromium } from '@playwright/test';
+import { spawn } from 'node:child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
@@ -65,6 +66,27 @@ async function execStep(page: import('@playwright/test').Page, step: ScenarioCom
   }
 }
 
+const preview = spawn(
+  'npm',
+  ['run', 'preview', '--', '--host', '127.0.0.1', '--port', '4173'],
+  { cwd: root, stdio: 'ignore' },
+);
+await new Promise<void>((resolve, reject) => {
+  const deadline = Date.now() + 30_000;
+  const check = async () => {
+    try {
+      const r = await fetch('http://127.0.0.1:4173/sf_doom/');
+      if (r.ok) resolve();
+      else if (Date.now() > deadline) reject(new Error('preview timeout'));
+      else setTimeout(check, 250);
+    } catch {
+      if (Date.now() > deadline) reject(new Error('preview timeout'));
+      else setTimeout(check, 250);
+    }
+  };
+  setTimeout(check, 400);
+});
+
 const browser = await chromium.launch();
 const context = await browser.newContext({
   viewport: { width, height },
@@ -100,4 +122,5 @@ if (shotSpec.startsWith('at=')) {
 
 fs.writeFileSync(path.join(outDir, 'manifest.json'), JSON.stringify({ scenarioId, viewport: { width, height, dpr }, manifest }, null, 2));
 await browser.close();
+preview.kill('SIGTERM');
 process.exit(0);
