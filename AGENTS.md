@@ -8,6 +8,19 @@ This repo is built so **AI agents can verify behavior without manual play**. Pre
 - **Integration scenarios are the product tests.** Each scenario drives the **real** sim: `SimHost`, timed `input` / `walkTo` / `action` commands, and assertions on the **emitted event stream** (plus `getState()` when you need inventory, area, or mission fields).
 - **Few scenarios, high parity.** Prefer a small set of full player journeys over many tiny checks. Every scenario must **earn its keep** by guarding one distinct player-facing behavior (or one tight cluster, e.g. map + sky).
 - **When you add gameplay:** emit structured events and extend an existing journey scenario when the behavior belongs on the main path; add a **new** scenario only when it protects something the journeys do not cover.
+- **Curated suite, not append-only.** After each change, ask whether every registered scenario still guards a **distinct** behavior. Merge, trim steps, or **delete** scenarios that a journey subsumes. Update `scenarios/registry.ts` in the same PR as the code.
+
+### Bug-fix workflow (agents and humans)
+
+Use integration scenarios as the primary debug loop — not ad-hoc manual play or new unit tests.
+
+1. **Reproduce** — Extend an existing scenario or add a minimal new one so `npm run scenario -- <id> --headless` **fails** with a clear signal: missing `expectEvents`, forbidden events (e.g. `error`), or steps that time out. Prefer extending `mission16_journey` when the bug is on the main path; add a separate scenario only when the failure mode is not reachable from current journeys.
+2. **Inspect** — Read `out/scenarios/<id>/events.jsonl` and `summary.json`. Use event order and `getState()` shape (via harness or future scenario assertions) to localize the regression.
+3. **Fix** — Change game/sim code; keep the scenario focused on player-visible behavior.
+4. **Prove** — Re-run the failing scenario, then `npm run scenario -- all --headless`.
+5. **Prune** — If the repro scenario duplicates coverage, fold its assertions into a journey and remove the extra file. If you added a one-off repro that the journey now covers end-to-end, delete the one-off before merging.
+
+Do not leave “red” scenarios on the branch unless the PR is intentionally documenting a known failure.
 
 Current scenario set (`scenarios/registry.ts`):
 
