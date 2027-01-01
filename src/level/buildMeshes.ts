@@ -4,10 +4,15 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { Scene } from '@babylonjs/core/scene';
 import earcut from 'earcut';
 import type { BuiltLevel, DerivedLine } from './types.ts';
-import { surfaceMaterial } from '../world/materials.ts';
+import { LEVEL_LAYERS } from './layers.ts';
+import {
+  facadeVisualHeightM,
+  isFacadeSurface,
+  metersPerTile,
+  surfaceMaterial,
+} from '../world/materials.ts';
 import type { SectorId } from '../render/sectors.ts';
-
-const TEX_SCALE = 0.35;
+import type { SectorWallOverride } from './types.ts';
 
 function sectorIdFromTag(tag: string): SectorId {
   if (tag === 'plaza') return 'plaza';
@@ -34,23 +39,64 @@ function triangulateXZ(map: BuiltLevel, vertexIndices: number[]): number[] {
   return earcut(flat);
 }
 
-function pushQuad(
+function sectorCentroid(level: BuiltLevel, si: number) {
+  const s = level.map.sectors[si]!;
+  let x = 0;
+  let z = 0;
+  for (const vi of s.vertexIndices) {
+    x += level.map.vertices[vi]!.x;
+    z += level.map.vertices[vi]!.z;
+  }
+  const n = s.vertexIndices.length;
+  return { x: x / n, z: z / n };
+}
+
+function appendQuad(
   positions: number[],
   indices: number[],
   uvs: number[],
+  nx: number,
+  nz: number,
   a: [number, number, number],
   b: [number, number, number],
   c: [number, number, number],
   d: [number, number, number],
-  uvLen: number,
+  uv: [[number, number], [number, number], [number, number], [number, number]],
 ) {
   const base = positions.length / 3;
-  for (const p of [a, b, c, d]) {
-    positions.push(p[0], p[1], p[2]);
-    uvs.push(p[0] * TEX_SCALE, p[2] * TEX_SCALE);
+  const pts = [a, b, c, d];
+  for (let i = 0; i < 4; i++) {
+    positions.push(pts[i]![0], pts[i]![1], pts[i]![2]);
+    uvs.push(uv[i]![0], uv[i]![1]);
   }
-  indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
-  void uvLen;
+  const cx = (a[0] + b[0] + c[0] + d[0]) / 4;
+  const cz = (a[2] + b[2] + c[2] + d[2]) / 4;
+  const towards = nx * cx + nz * cz;
+  if (towards > 0) {
+    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  } else {
+    indices.push(base, base + 3, base + 2, base, base + 2, base + 1);
+  }
+}
+
+function wallUvSpan(
+  tex: string,
+  len: number,
+  y0: number,
+  y1: number,
+  uOff: number,
+  vOff: number,
+): { u: [number, number, number, number]; v: [number, number, number, number] } {
+  const facade = isFacadeSurface(tex);
+  const mptU = facade ? 8 : metersPerTile(tex);
+  const mptV = facade ? facadeVisualHeightM(tex) : metersPerTile(tex);
+  const uEnd = len / mptU + uOff;
+  const vEnd = facade ? 1 + vOff : (y1 - y0) / mptV + vOff;
+  const v0 = vOff;
+  return {
+    u: [uOff, uEnd, uEnd, uOff],
+    v: [v0, v0, vEnd, vEnd],
+  };
 }
 
 function addWallSegment(
@@ -65,21 +111,41 @@ function addWallSegment(
   y1: number,
   tex: string,
   sector: SectorId,
+  frontSi: number,
+  level: BuiltLevel,
+  uOff = 0,
+  vOff = 0,
 ) {
-  if (y1 - y0 < 0.05) return;
+  if (y1 - y0 < 0.04) return;
+  const c = sectorCentroid(level, frontSi);
+  const mx = (x1 + x2) / 2;
+  const mz = (z1 + z2) / 2;
+  const dx = x2 - x1;
+  const dz = z2 - z1;
+  const len = Math.hypot(dx, dz) || 1;
+  let nx = -dz / len;
+  let nz = dx / len;
+  if (nx * (c.x - mx) + nz * (c.z - mz) < 0) {
+    nx = -nx;
+    nz = -nz;
+  }
+  const span = wallUvSpan(tex, len, y0, y1, uOff, vOff);
+  const uv = span.u.map((u, i) => [u, span.v[i]!] as [number, number]);
+
   const positions: number[] = [];
   const indices: number[] = [];
   const uvs: number[] = [];
-  const len = Math.hypot(x2 - x1, z2 - z1);
-  pushQuad(
+  appendQuad(
     positions,
     indices,
     uvs,
+    nx,
+    nz,
     [x1, y0, z1],
     [x2, y0, z2],
     [x2, y1, z2],
     [x1, y1, z1],
-    len,
+    uv as [[number, number], [number, number], [number, number], [number, number]],
   );
   const mesh = new Mesh(name, scene);
   const vd = new VertexData();
@@ -88,7 +154,8 @@ function addWallSegment(
   vd.uvs = uvs;
   vd.applyToMesh(mesh);
   mesh.createNormals(true);
-  mesh.material = surfaceMaterial(scene, tex as never, sector, name, { u: len * TEX_SCALE, v: (y1 - y0) * TEX_SCALE });
+  const facade = isFacadeSurface(tex);
+  mesh.material = surfaceMaterial(scene, tex, sector, name, { vertexUv: true, facade });
   (mesh.material as StandardMaterial).backFaceCulling = false;
   tagSector(mesh, sector);
   lit.push(mesh);
@@ -105,12 +172,14 @@ function buildPolygonFloor(
   const s = level.map.sectors[si]!;
   const tris = triangulateXZ(level, s.vertexIndices);
   if (!tris.length) return;
+  const tex = surface === 'floor' ? s.floorTex : s.ceilTex;
+  const mpt = metersPerTile(tex);
   const positions: number[] = [];
   const uvs: number[] = [];
   for (const vi of s.vertexIndices) {
     const v = level.map.vertices[vi]!;
     positions.push(v.x, y, v.z);
-    uvs.push(v.x * TEX_SCALE, v.z * TEX_SCALE);
+    uvs.push(v.x / mpt, v.z / mpt);
   }
   const mesh = new Mesh(`${s.id}_${surface}`, scene);
   const vd = new VertexData();
@@ -119,24 +188,29 @@ function buildPolygonFloor(
   vd.uvs = uvs;
   vd.applyToMesh(mesh);
   mesh.createNormals(true);
-  const tex = surface === 'floor' ? s.floorTex : s.ceilTex;
   const sid = tagSector(mesh, s.tag);
-  mesh.material = surfaceMaterial(scene, tex, sid, mesh.name, { u: 4, v: 4 });
+  mesh.material = surfaceMaterial(scene, tex, sid, mesh.name, { vertexUv: true });
   lit.push(mesh);
 }
 
-function wallsForLine(scene: Scene, lit: Mesh[], level: BuiltLevel, l: DerivedLine) {
+function wallOverride(sector: BuiltLevel['map']['sectors'][0], edge: number): SectorWallOverride | undefined {
+  return sector.walls?.find((w) => w.edge === edge);
+}
+
+function wallsForLine(scene: Scene, lit: Mesh[], level: BuiltLevel, l: DerivedLine, edgeOnFront: number) {
   const fSec = level.map.sectors[l.front.sectorIndex]!;
   const fFloor = fSec.floor;
-  const fCeil = fSec.sky ? fFloor + 14 : fSec.ceil;
+  const fCeil = fSec.sky ? fFloor + 12 : fSec.ceil;
   let bFloor = fFloor;
   let bCeil = fCeil;
   if (l.back) {
     const bSec = level.map.sectors[l.back.sectorIndex]!;
     bFloor = bSec.floor;
-    bCeil = bSec.sky ? bFloor + 14 : bSec.ceil;
+    bCeil = bSec.sky ? bFloor + 12 : bSec.ceil;
   }
   const sid = sectorIdFromTag(fSec.tag);
+  const ov = wallOverride(fSec, edgeOnFront);
+
   if (!l.back) {
     addWallSegment(
       scene,
@@ -150,21 +224,129 @@ function wallsForLine(scene: Scene, lit: Mesh[], level: BuiltLevel, l: DerivedLi
       fCeil,
       l.front.middleTex,
       sid,
+      l.front.sectorIndex,
+      level,
+      l.front.uOff,
+      l.front.vOff,
     );
     return;
   }
-  if (!l.blocking && Math.abs(fFloor - bFloor) < 0.08 && Math.abs(fCeil - bCeil) < 0.08) return;
-  if (fFloor > bFloor + 0.05) {
-    addWallSegment(scene, lit, `wl_${fSec.id}`, l.x1, l.z1, l.x2, l.z2, bFloor, fFloor, l.front.lowerTex, sid);
+
+  const useLower =
+    ov?.lowerTop !== undefined
+      ? { y0: fFloor, y1: ov.lowerTop, tex: l.front.lowerTex }
+      : fFloor > bFloor + 0.04
+        ? { y0: bFloor, y1: fFloor, tex: l.front.lowerTex }
+        : null;
+
+  let useUpper: { y0: number; y1: number; tex: string } | null = null;
+  if (ov?.upperBase !== undefined) {
+    useUpper = { y0: ov.upperBase, y1: fCeil, tex: l.front.upperTex };
+  } else if (l.back && fCeil < bCeil - 0.04 && !level.map.sectors[l.back.sectorIndex]!.sky) {
+    useUpper = { y0: fCeil, y1: bCeil, tex: l.front.upperTex };
   }
-  if (fCeil < bCeil - 0.05) {
-    addWallSegment(scene, lit, `wu_${fSec.id}`, l.x1, l.z1, l.x2, l.z2, fCeil, bCeil, l.front.upperTex, sid);
+
+  if (useLower) {
+    addWallSegment(
+      scene,
+      lit,
+      `wl_${fSec.id}`,
+      l.x1,
+      l.z1,
+      l.x2,
+      l.z2,
+      useLower.y0,
+      useLower.y1,
+      useLower.tex,
+      sid,
+      l.front.sectorIndex,
+      level,
+      l.front.uOff,
+      l.front.vOff,
+    );
   }
+  if (useUpper) {
+    addWallSegment(
+      scene,
+      lit,
+      `wu_${fSec.id}`,
+      l.x1,
+      l.z1,
+      l.x2,
+      l.z2,
+      useUpper.y0,
+      useUpper.y1,
+      useUpper.tex,
+      sid,
+      l.front.sectorIndex,
+      level,
+      l.front.uOff,
+      l.front.vOff,
+    );
+  }
+
+  if (!l.blocking && !useLower && !useUpper) {
+    if (Math.abs(fFloor - bFloor) < 0.08 && Math.abs(fCeil - bCeil) < 0.08) return;
+  }
+
   if (l.blocking && Math.abs(fFloor - bFloor) < 0.08) {
     const y0 = Math.max(fFloor, bFloor);
     const y1 = Math.min(fCeil, bCeil);
-    addWallSegment(scene, lit, `wm_${fSec.id}`, l.x1, l.z1, l.x2, l.z2, y0, y1, l.front.middleTex, sid);
+    const gapMid = ov?.lowerTop !== undefined && ov.upperBase !== undefined;
+    if (gapMid && ov.lowerTop !== undefined && ov.upperBase !== undefined) {
+      const midTop = ov.lowerTop;
+      const midBot = ov.upperBase;
+      if (midTop < midBot - 0.04) {
+        addWallSegment(
+          scene,
+          lit,
+          `wm_${fSec.id}`,
+          l.x1,
+          l.z1,
+          l.x2,
+          l.z2,
+          midTop,
+          midBot,
+          l.front.middleTex,
+          sid,
+          l.front.sectorIndex,
+          level,
+        );
+      }
+    } else {
+      addWallSegment(
+        scene,
+        lit,
+        `wm_${fSec.id}`,
+        l.x1,
+        l.z1,
+        l.x2,
+        l.z2,
+        y0,
+        y1,
+        l.front.middleTex,
+        sid,
+        l.front.sectorIndex,
+        level,
+      );
+    }
   }
+}
+
+function edgeIndexForLine(level: BuiltLevel, l: DerivedLine): number {
+  const s = level.map.sectors[l.front.sectorIndex]!;
+  const verts = s.vertexIndices;
+  for (let e = 0; e < verts.length; e++) {
+    const v1 = verts[e]!;
+    const v2 = verts[(e + 1) % verts.length]!;
+    if (
+      (v1 === l.v1 && v2 === l.v2) ||
+      (v1 === l.v2 && v2 === l.v1)
+    ) {
+      return e;
+    }
+  }
+  return 0;
 }
 
 export interface LevelMeshes {
@@ -181,8 +363,10 @@ export function buildLevelMeshes(scene: Scene, level: BuiltLevel): LevelMeshes {
       buildPolygonFloor(scene, litMeshes, level, si, s.ceil, 'ceil');
     }
   }
-  for (const l of level.lines) {
-    wallsForLine(scene, litMeshes, level, l);
+  for (const layer of LEVEL_LAYERS) {
+    for (const l of level.linesByLayer[layer]) {
+      wallsForLine(scene, litMeshes, level, l, edgeIndexForLine(level, l));
+    }
   }
   return { litMeshes };
 }

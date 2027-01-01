@@ -1,5 +1,6 @@
 import type { BuiltLevel, DerivedLine, DerivedSide, LevelMap, LevelSectorDef } from './types.ts';
 import type { SurfaceId } from '../world/materials.ts';
+import { LEVEL_LAYERS, type LevelLayer } from './layers.ts';
 
 function edgeKey(a: number, b: number) {
   return a < b ? `${a}|${b}` : `${b}|${a}`;
@@ -49,12 +50,13 @@ function isBlocking(
   return !twoSided;
 }
 
-export function deriveLines(map: LevelMap): DerivedLine[] {
+export function deriveLines(map: LevelMap, layer: LevelLayer): DerivedLine[] {
   type Directed = { si: number; edge: number; v1: number; v2: number };
   const byUndirected = new Map<string, Directed[]>();
 
   for (let si = 0; si < map.sectors.length; si++) {
     const s = map.sectors[si]!;
+    if (s.layer !== layer) continue;
     const verts = s.vertexIndices;
     for (let e = 0; e < verts.length; e++) {
       const v1 = verts[e]!;
@@ -74,10 +76,10 @@ export function deriveLines(map: LevelMap): DerivedLine[] {
     const front = sideFor(map, a.si, a.edge);
     let back: DerivedSide | null = null;
     let twoSided = false;
-    if (dirs.length >= 2) {
-      const b = dirs.find((d) => d.si !== a.si) ?? dirs[1]!;
+    const other = dirs.find((d) => d.si !== a.si);
+    if (other) {
       twoSided = true;
-      back = sideFor(map, b.si, b.edge);
+      back = sideFor(map, other.si, other.edge);
     }
     const sector = map.sectors[a.si]!;
     const backIndex = back?.sectorIndex ?? null;
@@ -97,6 +99,14 @@ export function deriveLines(map: LevelMap): DerivedLine[] {
   return lines;
 }
 
+function emptyLinesByLayer(): Record<LevelLayer, DerivedLine[]> {
+  return { street: [], mezz: [], platform: [], train: [] };
+}
+
 export function buildLevel(map: LevelMap): BuiltLevel {
-  return { map, lines: deriveLines(map) };
+  const linesByLayer = emptyLinesByLayer();
+  for (const layer of LEVEL_LAYERS) {
+    linesByLayer[layer] = deriveLines(map, layer);
+  }
+  return { map, linesByLayer };
 }

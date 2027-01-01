@@ -112,6 +112,8 @@ Outputs `docs/map/mission16.svg` and `docs/map/mission16.png`.
 npm run build
 npm run scenario -- all --headless          # all scenarios, exit 0/1
 npm run scenario -- mission16_journey --headless --seed 42
+npm run capture -- testbox --viewport=1280x720@1   # UV regression level (levels/testbox.ts)
+npm run capture -- areas --viewport=1280x720@1     # mission16 area stills
 npm run capture -- mission16_journey --viewport=1280x720@1 --screenshots=at=boarded_train
 npm run ci                                  # build + all headless scenarios (fast; primary CI gate)
 npm run playtest                            # ci + one short Playwright render smoke

@@ -11,8 +11,8 @@ export interface AreaBox {
 
 export const AREAS: AreaBox[] = [
   { id: 'train_car', minX: -3, maxX: 3, minZ: -14, maxZ: -6, priority: 60 },
-  { id: 'platform_16th', minX: -14, maxX: 14, minZ: -2, maxZ: 10, priority: 50 },
-  { id: 'concourse_16th', minX: -18, maxX: 18, minZ: -20, maxZ: -2, priority: 40 },
+  { id: 'platform_16th', minX: -14, maxX: 14, minZ: -22, maxZ: -4, priority: 50 },
+  { id: 'concourse_16th', minX: -18, maxX: 18, minZ: -22, maxZ: -6, priority: 40 },
   { id: 'stairs_16th', minX: -40, maxX: 36, minZ: -40, maxZ: -8, priority: 30 },
   {
     id: 'plaza_16th',

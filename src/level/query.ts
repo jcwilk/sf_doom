@@ -1,5 +1,6 @@
 import type { Aabb } from '../world/collision.ts';
 import type { BuiltLevel } from './types.ts';
+import { allLines } from './types.ts';
 
 function pointInPoly(px: number, pz: number, verts: number[], vertices: { x: number; z: number }[]) {
   let inside = false;
@@ -54,7 +55,7 @@ export function sampleFloorY(level: BuiltLevel, px: number, pz: number): number 
 export function buildSectorColliders(level: BuiltLevel): Aabb[] {
   const boxes: Aabb[] = [];
   const thick = 0.45;
-  for (const l of level.lines) {
+  for (const l of allLines(level)) {
     if (!l.blocking) continue;
     const mx = (l.x1 + l.x2) / 2;
     const mz = (l.z1 + l.z2) / 2;
@@ -80,9 +81,13 @@ export function buildSectorColliders(level: BuiltLevel): Aabb[] {
     const maxZ = Math.max(l.z1, l.z2, l.z1 + offZ, l.z2 + offZ);
     boxes.push({ minX, maxX, minZ, maxZ });
   }
-  boxes.push({ minX: -52, maxX: 52, minZ: 82, maxZ: 84 });
-  boxes.push({ minX: -52, maxX: 52, minZ: -84, maxZ: -82 });
-  boxes.push({ minX: -52, maxX: -50, minZ: -82, maxZ: 82 });
-  boxes.push({ minX: 50, maxX: 52, minZ: -82, maxZ: 82 });
+  if (level.map.id === 'testbox') {
+    boxes.push({ minX: -1, maxX: 21, minZ: -1, maxZ: 21 });
+  } else {
+    boxes.push({ minX: -52, maxX: 52, minZ: 82, maxZ: 84 });
+    boxes.push({ minX: -52, maxX: 52, minZ: -84, maxZ: -82 });
+    boxes.push({ minX: -52, maxX: -50, minZ: -82, maxZ: 82 });
+    boxes.push({ minX: 50, maxX: 52, minZ: -82, maxZ: 82 });
+  }
   return boxes;
 }

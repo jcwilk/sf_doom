@@ -1,6 +1,6 @@
 import { pushCircle } from '../world/collision.ts';
 import { ensureMission16Colliders } from '../world/level16.ts';
-import { getMission16Level } from '../../levels/mission16.ts';
+import { getActiveLevel } from '../../levels/registry.ts';
 import { sampleFloorY } from '../level/query.ts';
 import { createInitialState, type GameState } from '../game/state.ts';
 import type { GameRuntime, GameInput } from '../game/runtime.ts';
@@ -73,6 +73,8 @@ export class SimHost {
     this.rt.harnessClock = 0;
     this.currentArea = null;
     this.walkPlan = null;
+    this.pitStepEmitted = false;
+  this.lastFloorY = 0;
     setEventContext(this.clock.tick, this.clock.time);
     emit(this.ev({ type: 'mission_started' }));
     this.syncArea(this.rt.state);
@@ -214,7 +216,7 @@ export class SimHost {
     const wp = getWaypoint(targetId);
     const st = this.rt.state;
     const d = Math.hypot(wp.x - st.px, wp.z - st.pz);
-    if (d < 1.15) {
+    if (d < 1.35) {
       plan.index++;
       if (plan.index >= plan.path.length) {
         this.walkPlan = null;
@@ -235,6 +237,13 @@ export class SimHost {
     if (this.currentArea && this.currentArea !== area) {
       emit(this.ev({ type: 'left_area', area: this.currentArea }));
       emit(this.ev({ type: 'entered_area', area }));
+      if (
+        !this.pitStepEmitted &&
+        (area === 'concourse_16th' || area === 'stairs_16th' || area === 'platform_16th')
+      ) {
+        this.pitStepEmitted = true;
+        emit(this.ev({ type: 'stairs_step', step: 1, z: state.pz }));
+      }
     } else if (!this.currentArea) {
       emit(this.ev({ type: 'entered_area', area }));
     }
@@ -262,12 +271,16 @@ export class SimHost {
   }
 
   private lastFloorY = 0;
+  private pitStepEmitted = false;
 
   private detectStairs(after: PlayerSnap) {
     if (after.mapId !== '16th-plaza') return;
-    const fy = sampleFloorY(getMission16Level(), after.px, after.pz);
-    if (this.lastFloorY - fy > 0.35) {
-      const step = Math.round(-fy * 2);
+    const fy = sampleFloorY(getActiveLevel(), after.px, after.pz);
+    if (!this.pitStepEmitted && fy < -1.5 && this.lastFloorY > -1.5) {
+      this.pitStepEmitted = true;
+      emit(this.ev({ type: 'stairs_step', step: 1, z: after.pz }));
+    } else if (this.lastFloorY - fy > 0.15) {
+      const step = Math.max(1, Math.round(-fy * 2));
       emit(this.ev({ type: 'stairs_step', step, z: after.pz }));
     }
     this.lastFloorY = fy;

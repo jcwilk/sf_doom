@@ -1,4 +1,6 @@
 import type { SurfaceId } from '../world/materials.ts';
+import type { LevelLayer } from './layers.ts';
+import { LEVEL_LAYERS } from './layers.ts';
 
 /** Map-space area tag (Doom sector tag / gameplay zone). */
 export type LevelAreaTag =
@@ -24,6 +26,10 @@ export interface SectorWallOverride {
   lowerTex?: SurfaceId;
   uOff?: number;
   vOff?: number;
+  /** Top of lower wall segment (world Y) for window sills. */
+  lowerTop?: number;
+  /** Bottom of upper wall segment (world Y) for window lintels. */
+  upperBase?: number;
   /** If false, player can walk through (portal). Default true for one-sided outer lines. */
   blocking?: boolean;
 }
@@ -39,6 +45,8 @@ export interface LevelSectorDef {
   ceilTex: SurfaceId;
   light: number;
   tag: LevelAreaTag;
+  /** Separate 2D linedef derivation (no cross-layer edges). */
+  layer: LevelLayer;
   walls?: SectorWallOverride[];
 }
 
@@ -93,5 +101,9 @@ export interface DerivedLine {
 
 export interface BuiltLevel {
   map: LevelMap;
-  lines: DerivedLine[];
+  linesByLayer: Record<LevelLayer, DerivedLine[]>;
+}
+
+export function allLines(level: BuiltLevel): DerivedLine[] {
+  return LEVEL_LAYERS.flatMap((k) => level.linesByLayer[k]);
 }

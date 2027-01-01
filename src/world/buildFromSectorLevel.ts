@@ -2,7 +2,7 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { Scene } from '@babylonjs/core/scene';
-import { getMission16Level } from '../../levels/mission16.ts';
+import { getActiveLevel } from '../../levels/registry.ts';
 import { buildLevelMeshes } from '../level/buildMeshes.ts';
 import { registerMission16SectorColliders } from '../level/registerColliders.ts';
 import { spriteBillboard, type SpriteAssetKey } from '../textures/sprites.ts';
@@ -42,7 +42,7 @@ export interface WorldRefs {
 
 export function buildMission16World(scene: Scene): WorldRefs {
   registerMission16SectorColliders();
-  const level = getMission16Level();
+  const level = getActiveLevel();
   const { litMeshes } = buildLevelMeshes(scene, level);
   const skyDome = buildSky(scene);
   const propBillboards: PropBillboard[] = [];

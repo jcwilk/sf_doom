@@ -21,13 +21,13 @@ function westFacadeBlock(
   tag: 'street' | 'plaza' = 'street',
 ) {
   A.rect(id, -22, z0, -12, z1, 0, h, 'sidewalk', 'sidewalk', tag, {
-    walls: [{ edge: 1, middleTex: tex }],
+    walls: [{ edge: 1, middleTex: tex, blocking: false }],
   });
 }
 
 function eastFacadeBlock(A: LevelAuthor, id: string, z0: number, z1: number, h: number, tex: SurfaceId) {
   A.rect(id, 12, z0, 22, z1, 0, h, 'sidewalk', 'sidewalk', 'street', {
-    walls: [{ edge: 3, middleTex: tex }],
+    walls: [{ edge: 3, middleTex: tex, blocking: false }],
   });
 }
 
@@ -36,26 +36,47 @@ export function mission16Map() {
 
   /** Streets */
   A.rect('mission_road', -ROAD, -70, ROAD, 70, 0, 18, 'asphalt', 'asphalt', 'street', { sky: true, light: 1 });
-  A.rect('sixteenth_road', -70, -ROAD, 70, ROAD, 0, 18, 'asphalt', 'asphalt', 'street', { sky: true });
+  A.rect('sixteenth_road', -70, -ROAD, 70, ROAD, 0, 18, 'asphalt', 'asphalt', 'street', {
+    sky: true,
+    walls: [
+      { edge: 0, blocking: false },
+      { edge: 2, blocking: false },
+    ],
+  });
   A.rect('sw_sidewalk', -ROAD - SW, -70, -ROAD, 70, 0.05, 3.5, 'sidewalk', 'sidewalk', 'street', { sky: true });
-  A.rect('se_sidewalk', ROAD, -70, ROAD + SW, 70, 0.05, 3.5, 'sidewalk', 'sidewalk', 'street', { sky: true });
+  A.rect('se_sidewalk', ROAD, -70, ROAD + SW, 70, 0.05, 3.5, 'sidewalk', 'sidewalk', 'street', {
+    sky: true,
+    walls: [{ edge: 1, blocking: false }],
+  });
   A.rect('nw16_sw', -70, ROAD, -ROAD - SW, ROAD + SW, 0.05, 3.5, 'sidewalk', 'sidewalk', 'street', {
     sky: true,
-    walls: [{ edge: 2, blocking: false }],
+    walls: [
+      { edge: 2, blocking: false },
+      { edge: 1, blocking: false },
+    ],
   });
   A.rect('ne16_sw', ROAD, ROAD, 70, ROAD + SW, 0.05, 3.5, 'sidewalk', 'sidewalk', 'street', {
     sky: true,
-    walls: [{ edge: 2, blocking: false }],
+    walls: [
+      { edge: 2, blocking: false },
+      { edge: 3, blocking: false },
+    ],
   });
 
   /** Plazas */
   A.rect('sw_plaza', -42, -42, -7, -7, 0.06, 16, 'plaza_paver', 'plaza_paver', 'plaza', {
     sky: true,
-    walls: [{ edge: 1, blocking: false }],
+    walls: [
+      { edge: 1, blocking: false },
+      { edge: 2, blocking: false },
+    ],
   });
   A.rect('ne_plaza', 8, 8, 40, 38, 0.06, 16, 'plaza_paver', 'plaza_paver', 'plaza', {
     sky: true,
-    walls: [{ edge: 3, blocking: false }],
+    walls: [
+      { edge: 3, blocking: false },
+      { edge: 0, blocking: false },
+    ],
   });
 
   /** Mission west building row */
@@ -178,7 +199,7 @@ export function mission16Map() {
   for (const [id, x, z] of wp) {
     A.thing({ id, kind: 'waypoint', x, z });
   }
-  A.thing({ id: 'z1', kind: 'zombie', x: 14.35, z: 18.75, subtype: 'zombie_a' });
+  A.thing({ id: 'z1', kind: 'zombie', x: 13.5, z: 18.75, subtype: 'zombie_a' });
   A.thing({ id: 'z2', kind: 'zombie', x: 16, z: 28, subtype: 'zombie_b' });
   A.thing({ id: 'z3', kind: 'zombie', x: 30, z: 14, subtype: 'zombie_c' });
   A.thing({ id: 'clipper', kind: 'collectible_ticket', x: 8, z: 11 });
@@ -204,11 +225,11 @@ export function getMission16Level(): BuiltLevel {
 
 /** Capture presets — tuned after sector layout. */
 export const CAPTURE_VIEWS = {
-  street: { x: -8.8, z: 14, yaw: Math.PI + 0.05, label: 'Mission St west facades' },
-  plaza: { x: 20, z: 20, yaw: Math.PI * 0.82, label: 'NE plaza' },
-  stairs: { x: -29, z: -30, yaw: 0.5, label: 'SW entrance pit' },
-  concourse: { x: -1.5, z: -11.1, yaw: Math.PI / 2 + 0.05, label: 'Fare gates' },
-  platform: { x: 0.5, z: -7, yaw: Math.PI * 0.55, label: 'Platform + train' },
+  street: { x: -6.5, z: 12, yaw: Math.PI + 0.12, label: 'Mission St west facades' },
+  plaza: { x: 18, z: 18, yaw: Math.PI * 0.78, label: 'NE plaza' },
+  stairs: { x: -26, z: -27, yaw: 0.45, label: 'SW entrance pit' },
+  concourse: { x: -1.2, z: -10.2, yaw: Math.PI / 2 + 0.05, label: 'Fare gates' },
+  platform: { x: 0.5, z: -6.2, yaw: Math.PI * 0.52, label: 'Platform + train' },
   train: { x: 6.5, z: -8.5, yaw: Math.PI + 0.25, label: 'Train interior', mapId: 'bart-car' as const },
 };
 

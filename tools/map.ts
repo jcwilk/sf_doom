@@ -2,18 +2,19 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
-import { getMission16Level } from '../levels/mission16.ts';
+import { getLevelById, type LevelId } from '../levels/registry.ts';
+import { allLines } from '../src/level/types.ts';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const levelId = process.argv[2] ?? 'mission16';
+const levelId = (process.argv[2] ?? 'mission16') as LevelId;
 const pathArg = process.argv.find((a) => a.startsWith('--path='))?.replace('--path=', '');
 
-if (levelId !== 'mission16') {
-  console.error('Only mission16 is authored');
+if (levelId !== 'mission16' && levelId !== 'testbox') {
+  console.error('Unknown level; use mission16 or testbox');
   process.exit(1);
 }
 
-const level = getMission16Level();
+const level = getLevelById(levelId);
 const verts = level.map.vertices;
 
 let minX = Infinity;
@@ -76,7 +77,7 @@ for (let si = 0; si < level.map.sectors.length; si++) {
   parts.push(`<text x="${sx(cx)}" y="${sy(cz)}" fill="#000" font-size="7" opacity="0.35">${s.id}</text>`);
 }
 
-for (const l of level.lines) {
+for (const l of allLines(level)) {
   const color = l.blocking ? (l.back ? '#f80' : '#fff') : '#0f0';
   parts.push(
     `<line x1="${sx(l.x1)}" y1="${sy(l.z1)}" x2="${sx(l.x2)}" y2="${sy(l.z2)}" stroke="${color}" stroke-width="${l.blocking ? 1.4 : 0.8}"/>`,

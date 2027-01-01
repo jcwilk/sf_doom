@@ -1,6 +1,8 @@
 import type { LevelMap, LevelSectorDef, LevelThing, LevelVertex, SectorWallOverride } from './types.ts';
 import type { SurfaceId } from '../world/materials.ts';
 import type { LevelAreaTag } from './types.ts';
+import type { LevelLayer } from './layers.ts';
+import { inferSectorLayer } from './inferLayer.ts';
 
 export class LevelAuthor {
   vertices: LevelVertex[] = [];
@@ -36,7 +38,7 @@ export class LevelAuthor {
     floorTex: SurfaceId,
     ceilTex: SurfaceId,
     tag: LevelAreaTag,
-    opts?: { sky?: boolean; light?: number; walls?: SectorWallOverride[] },
+    opts?: { sky?: boolean; light?: number; walls?: SectorWallOverride[]; layer?: LevelLayer },
   ) {
     this.sectors.push({
       id,
@@ -48,6 +50,7 @@ export class LevelAuthor {
       ceilTex,
       light: opts?.light ?? 1,
       tag,
+      layer: opts?.layer ?? inferSectorLayer(tag, floor),
       walls: opts?.walls,
     });
   }
@@ -63,7 +66,7 @@ export class LevelAuthor {
     floorTex: SurfaceId,
     ceilTex: SurfaceId,
     tag: LevelAreaTag,
-    opts?: { sky?: boolean; light?: number; walls?: SectorWallOverride[] },
+    opts?: { sky?: boolean; light?: number; walls?: SectorWallOverride[]; layer?: LevelLayer },
   ) {
     this.sector(id, this.rectVerts(minX, minZ, maxX, maxZ), floor, ceil, floorTex, ceilTex, tag, opts);
   }

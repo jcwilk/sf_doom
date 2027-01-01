@@ -12,7 +12,7 @@ import * as rng from './rng.ts';
 import type { GameRuntime } from './runtime.ts';
 import { createInitialState, resetZombies, type GameState } from './state.ts';
 import { MISSION16_FARE_GATE } from '../world/level16.ts';
-import { getMission16Level } from '../../levels/mission16.ts';
+import { getActiveLevel } from '../../levels/registry.ts';
 import { sampleFloorY } from '../level/query.ts';
 import { periodIndex, todPeriod } from './tod.ts';
 
@@ -152,7 +152,7 @@ function checkFareGate(rt: GameRuntime) {
 }
 
 function sampleGroundY(state: GameState): number {
-  const level = getMission16Level();
+  const level = getActiveLevel();
   return sampleFloorY(level, state.px, state.pz);
 }
 

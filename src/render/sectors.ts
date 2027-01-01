@@ -19,6 +19,7 @@ export const SECTOR_BRIGHTNESS: Record<SectorId, number> = {
 };
 
 export function sectorAt(px: number, pz: number): SectorId {
+  if (px >= 0 && px <= 22 && pz >= 0 && pz <= 22) return 'plaza';
   if (Math.abs(px) < 5 && pz >= -2 && pz <= 8) return 'platform';
   if (Math.abs(px) < 18 && pz < -2 && pz > -22) return 'concourse';
   if (pz < -8 && pz > -42 && px < 40) return 'stairs';

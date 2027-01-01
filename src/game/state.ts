@@ -82,7 +82,7 @@ export function createInitialState(seed: number, fastTime: boolean): GameState {
 
 function spawnZombies(): Zombie[] {
   const spots = [
-    { id: 'z1', x: 14.35, z: 18.75 },
+    { id: 'z1', x: 13.2, z: 19.05 },
     { id: 'z2', x: 16, z: 28 },
     { id: 'z3', x: 30, z: 14 },
   ];
