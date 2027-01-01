@@ -31,6 +31,12 @@ Current scenario set (`scenarios/registry.ts`):
 | `nav_spine_integrity` | Waypoint spine never leaves nav volume (`forbidEvents: ['error']`) |
 | `map_and_sky` | Transit map overlay + time-of-day lighting buckets |
 
+## Surface materials (swappable art)
+
+Gameplay code references **surface ids** (e.g. `facade_stucco_cream`, `asphalt`, `bart_tile`), not raw image paths. The table lives in [`assets/materials.json`](assets/materials.json): each entry has `file` (under `public/assets/` via Vite), `tint` RGB multiplier, optional `flat: true` (solid plaster — no Freedoom grain until you drop in art), and optional `procedural` for murals. Runtime loader: `src/world/materials.ts` (`surfaceMaterial(scene, id, sector)`); sector lighting multiplies `tint` via `baseTint` on the material. To swap SF pixel art, replace PNGs and/or edit `materials.json` only — not `buildMission16.ts`. Copy `materials.json` to `public/assets/` when publishing.
+
+Street layout and capture cameras are data in [`src/world/level16.ts`](src/world/level16.ts) (`BUILDING_LOTS`, `CAPTURE_VIEWS`, collision).
+
 ## Architecture
 
 | Layer | Role |

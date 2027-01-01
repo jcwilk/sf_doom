@@ -50,7 +50,6 @@ const ASSET_KIND: Partial<Record<TexKind, AssetTex>> = {
   asphalt: 'asphalt',
   sidewalk: 'concrete_flat',
   brick: 'brick',
-  stucco: 'stone',
   metal: 'brbrick',
   tile: 'tile_floor',
   concrete: 'concrete_flat',

@@ -3,7 +3,7 @@ import { applyFrameSize } from './layout/frameLayout.ts';
 import { createGameScene } from './babylon/scene.ts';
 import { drawHud, setupHudCanvas } from './hud/drawHud.ts';
 import { installSfDoomHarness } from './debug/sfdoomHarness.ts';
-import { buildPalette256, loadPlayPalIntoPalette, quantizeWebGLFrame } from './render/palette.ts';
+import { buildPalette256, loadPlayPalIntoPalette } from './render/palette.ts';
 import { SimHost } from './sim/host.ts';
 import { SIM_DT } from './sim/constants.ts';
 import { drawDebugOverlays, parseDebugFlags } from './debug/overlays.ts';
@@ -138,7 +138,7 @@ function clamp(v: number, lo: number, hi: number) {
 
 export function renderAndPaint() {
   gs.scene.render();
-  quantizedView = quantizeWebGLFrame(gameCanvas, gamePalette, true);
+  quantizedView = gameCanvas;
   paintFrame();
 }
 
@@ -177,6 +177,7 @@ function frameLoop(now: number) {
 
 void loadPlayPalIntoPalette().then(() => {
   gamePalette = buildPalette256();
+  gs.applyPlayPal(gamePalette);
 });
 requestAnimationFrame(frameLoop);
 

@@ -31,5 +31,10 @@ export function applyDoomBrightness(
   level: number,
 ) {
   const b = Math.max(0.12, Math.min(1, level));
+  const base = mat.metadata?.baseTint as [number, number, number] | undefined;
+  if (base) {
+    mat.emissiveColor.set(base[0] * b, base[1] * b * 0.96, base[2] * b * 0.9);
+    return;
+  }
   mat.emissiveColor.set(b, b * 0.96, b * 0.9);
 }

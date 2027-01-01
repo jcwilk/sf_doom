@@ -94,7 +94,7 @@ export class SimHost {
         stairs_16th: { x: -7.5, z: -8, yaw: -Math.PI / 2 },
         concourse_16th: { x: 0, z: -12, yaw: -Math.PI / 2 },
         platform_16th: { x: 0, z: -17, yaw: Math.PI / 2 },
-        train_car: { x: 0, z: 0, yaw: Math.PI },
+        train_car: { x: 0, z: -3.5, yaw: Math.PI / 2 },
         nav_volume: { x: 0, z: 0, yaw: 0 },
       };
       const s = spots[target];

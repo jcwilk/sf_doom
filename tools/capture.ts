@@ -6,6 +6,7 @@ import * as path from 'path';
 import { fileURLToPath } from 'url';
 import { getScenario } from '../scenarios/registry.ts';
 import type { ScenarioCommand } from '../scenarios/types.ts';
+import { CAPTURE_VIEWS } from '../src/world/level16.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(__dirname, '..');
@@ -106,14 +107,6 @@ async function browserStep(page: import('@playwright/test').Page, step: Scenario
   }
 }
 
-const AREA_SHOTS: { id: string; area: string; time?: number }[] = [
-  { id: 'street', area: 'street_mission', time: 0.35 },
-  { id: 'plaza', area: 'plaza_16th', time: 0.4 },
-  { id: 'stairs', area: 'stairs_16th', time: 0.42 },
-  { id: 'concourse', area: 'concourse_16th', time: 0.45 },
-  { id: 'platform', area: 'platform_16th', time: 0.5 },
-  { id: 'train', area: 'train_car', time: 0.35 },
-];
 
 const preview = await startPreview();
 const browser = await chromium.launch();
@@ -137,21 +130,25 @@ await page.waitForTimeout(200);
 const manifest: { file: string; tick?: number; event?: string; area?: string }[] = [];
 
 if (scenarioId === 'areas') {
-  for (const spot of AREA_SHOTS) {
+  for (const [id, view] of Object.entries(CAPTURE_VIEWS)) {
     await page.evaluate(
-      (s) => {
+      (v) => {
         window.__sfdoom.reset(42);
-        window.__sfdoom.teleport(s.area);
-        if (s.time != null) window.__sfdoom.setTimeOfDay(s.time);
-        window.__sfdoom.tick(4);
+        if (v.mapId === 'bart-car') {
+          window.__sfdoom.teleport('bart-car', 0, 0, v.yaw);
+        } else {
+          window.__sfdoom.teleport({ x: v.x, z: v.z, yaw: v.yaw });
+        }
+        window.__sfdoom.setTimeOfDay(0.42);
+        window.__sfdoom.tick(8);
       },
-      spot,
+      view,
     );
-    await page.waitForTimeout(150);
-    const file = `area-${spot.id}.png`;
+    await page.waitForTimeout(250);
+    const file = `area-${id}.png`;
     await page.screenshot({ path: path.join(outBase, file) });
     const st = await page.evaluate(() => window.__sfdoom.getState());
-    manifest.push({ file, area: spot.id, tick: st.tick });
+    manifest.push({ file, area: id, tick: st.tick });
   }
 } else {
   const def = getScenario(scenarioId);

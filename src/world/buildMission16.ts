@@ -4,10 +4,10 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
-import { makePixelTexture, makePropTextures, type TexKind } from '../textures/procedural.ts';
-import { registerMission16Colliders } from './level16.ts';
-import { makeDoomMaterial } from '../render/doomMaterial.ts';
+import { registerMission16Colliders, BUILDING_LOTS, PLAZA_FEATURES, MISSION_Z_MIN, MISSION_Z_MAX, ROAD_HALF_W, SIDEWALK_W, SIXTEENTH_Z, buildingRowX, sidewalkWestX, sidewalkEastX } from './level16.ts';
+import { surfaceMaterial, type SurfaceId } from './materials.ts';
 import type { SectorId } from '../render/sectors.ts';
+import { spriteBillboard } from '../textures/sprites.ts';
 
 export interface PropBillboard {
   id: string;
@@ -22,50 +22,230 @@ function tag(mesh: Mesh, sector: SectorId) {
   return mesh;
 }
 
-function box(
+function ground(
   scene: Scene,
-  litMeshes: Mesh[],
+  lit: Mesh[],
   name: string,
-  w: number,
-  h: number,
-  d: number,
-  x: number,
+  wx: number,
+  wz: number,
+  sx: number,
+  sz: number,
   y: number,
-  z: number,
-  texKind: TexKind,
+  surface: SurfaceId,
   sector: SectorId,
-  _collider = true,
 ) {
-  const m = MeshBuilder.CreateBox(name, { width: w, height: h, depth: d }, scene);
-  m.position.set(x, y + h / 2, z);
-  const tex = makePixelTexture(scene, `${name}Tex`, texKind);
-  m.material = makeDoomMaterial(scene, `${name}Mat`, tex, sector);
+  const m = MeshBuilder.CreateGround(name, { width: sx, height: sz }, scene);
+  m.position.set(wx, y, wz);
+  m.material = surfaceMaterial(scene, surface, sector, name);
   tag(m, sector);
-  litMeshes.push(m);
+  lit.push(m);
   return m;
 }
 
-function flatSlab(
+function boxSurf(
   scene: Scene,
-  litMeshes: Mesh[],
+  lit: Mesh[],
   name: string,
-  w: number,
-  d: number,
+  sx: number,
+  sy: number,
+  sz: number,
   x: number,
   y: number,
   z: number,
-  texKind: TexKind,
+  surface: SurfaceId,
   sector: SectorId,
-  rotX = 0,
 ) {
-  const m = MeshBuilder.CreateGround(name, { width: w, height: d }, scene);
-  m.position.set(x, y, z);
-  if (rotX) m.rotation.x = rotX;
-  const tex = makePixelTexture(scene, `${name}Tex`, texKind, 96, 96);
-  m.material = makeDoomMaterial(scene, `${name}Mat`, tex, sector);
+  const m = MeshBuilder.CreateBox(name, { width: sx, height: sy, depth: sz }, scene);
+  m.position.set(x, y + sy / 2, z);
+  m.material = surfaceMaterial(scene, surface, sector, name);
   tag(m, sector);
-  litMeshes.push(m);
+  lit.push(m);
   return m;
+}
+
+const CURB_H = 0.14;
+
+function buildMissionStreet(scene: Scene, lit: Mesh[]) {
+  const zMid = (MISSION_Z_MAX + MISSION_Z_MIN) / 2;
+  const len = MISSION_Z_MAX - MISSION_Z_MIN;
+  ground(scene, lit, 'missionAsphalt', 0, zMid, ROAD_HALF_W * 2, len, 0.02, 'asphalt', 'street');
+  ground(scene, lit, 'swWest', sidewalkWestX(), zMid, SIDEWALK_W, len, 0.05, 'sidewalk', 'street');
+  ground(scene, lit, 'swEast', sidewalkEastX(), zMid, SIDEWALK_W, len, 0.05, 'sidewalk', 'street');
+
+  for (let z = MISSION_Z_MIN + 1; z < MISSION_Z_MAX; z += 2.4) {
+    boxSurf(scene, lit, `yl${z}`, 0.18, 0.02, 1.2, 0, 0.04, z, 'asphalt_line_yellow', 'street');
+  }
+  for (let x = -ROAD_HALF_W + 0.8; x <= ROAD_HALF_W - 0.8; x += 2) {
+    boxSurf(scene, lit, `dash${x}`, 0.8, 0.015, 0.12, x, 0.035, zMid + 8, 'asphalt_line_white', 'street');
+  }
+
+  const crossLen = 26;
+  ground(scene, lit, '16thRoad', 0, SIXTEENTH_Z, crossLen, ROAD_HALF_W * 2 + 2, 0.021, 'asphalt', 'street');
+  for (let i = -5; i <= 5; i++) {
+    ground(scene, lit, `xw${i}`, i * 1.4, SIXTEENTH_Z, 0.9, SIDEWALK_W * 2 + ROAD_HALF_W * 2, 0.055, 'crosswalk', 'street');
+  }
+
+  boxSurf(scene, lit, 'curbW', 0.12, CURB_H, len, -ROAD_HALF_W - 0.06, CURB_H / 2, zMid, 'curb', 'street');
+  boxSurf(scene, lit, 'curbE', 0.12, CURB_H, len, ROAD_HALF_W + 0.06, CURB_H / 2, zMid, 'curb', 'street');
+
+  ground(scene, lit, 'plaza', 0, 5.5, 20, 16, 0.06, 'plaza_paver', 'plaza');
+}
+
+function buildFacades(scene: Scene, lit: Mesh[]) {
+  for (const b of BUILDING_LOTS) {
+    const rowX = buildingRowX(b.side);
+    const sign = b.side === 'west' ? -1 : 1;
+    const cx = rowX + sign * (b.depth / 2);
+    const h = 2.8 + b.stories * 2.4;
+    if (b.id !== 'wMural') {
+      boxSurf(scene, lit, `${b.id}_blk`, b.depth, h, b.width, cx, 0, b.z, b.facade, 'street');
+    }
+    const cornY = h - 0.15;
+    boxSurf(scene, lit, `${b.id}_corn`, b.depth + 0.1, 0.25, b.width + 0.08, cx, cornY, b.z, 'cornice', 'street');
+    if (b.storefront) {
+      const fx = cx - sign * (b.depth / 2 - 0.08);
+      boxSurf(scene, lit, `${b.id}_store`, 0.12, 2.8, b.width * 0.65, fx, 0, b.z, 'storefront_glass', 'street');
+      boxSurf(scene, lit, `${b.id}_door`, 0.14, 2.2, 1.1, fx, 0, b.z - 1.2, 'storefront_door', 'street');
+      if (b.awning) {
+        const aw = MeshBuilder.CreateBox(`${b.id}_awn`, { width: 0.35, height: 0.08, depth: b.width * 0.7 }, scene);
+        aw.position.set(fx - sign * 0.4, 2.65, b.z);
+        aw.material = surfaceMaterial(scene, b.awning, 'street');
+        tag(aw, 'street');
+        lit.push(aw);
+      }
+    }
+    if (b.bayWindow) {
+      const bx = cx - sign * (b.depth / 2 + 0.35);
+      boxSurf(scene, lit, `${b.id}_bay`, 0.7, 1.5, 1.8, bx, 4.5, b.z, 'window_glass', 'street');
+    }
+    for (let sy = 1; sy < b.stories; sy++) {
+      const wy = 2.2 + sy * 2.4;
+      const wx = cx - sign * (b.depth / 2 - 0.06);
+      boxSurf(scene, lit, `${b.id}_w${sy}`, 0.1, 1.1, 1.4, wx, wy, b.z + 1.2, 'window_glass', 'street');
+      boxSurf(scene, lit, `${b.id}_w${sy}b`, 0.1, 1.1, 1.4, wx, wy, b.z - 1.2, 'window_glass', 'street');
+    }
+    if (b.id === 'wMural') {
+      const mx = cx - sign * (b.depth / 2 + 0.02);
+      const mural = MeshBuilder.CreatePlane('mural', { width: b.width - 0.5, height: 3.8 }, scene);
+      mural.position.set(mx, 2.4, b.z);
+      mural.rotation.y = sign > 0 ? -Math.PI / 2 : Math.PI / 2;
+      mural.material = surfaceMaterial(scene, 'mural', 'plaza', 'muralMat');
+      tag(mural, 'plaza');
+      lit.push(mural);
+    }
+  }
+}
+
+function buildPlazaFeatures(scene: Scene, lit: Mesh[], props: PropBillboard[]) {
+  for (const f of PLAZA_FEATURES) {
+    if (f.kind === 'tree') {
+      const trunk = boxSurf(scene, lit, `tr${f.x}`, 0.35, 2.2, 0.35, f.x, 0, f.z, 'metal_dark', 'plaza');
+      trunk.isVisible = true;
+      props.push(spriteBillboard(scene, lit, `palm_${f.x}`, f.x, 3.2, f.z, 'foliage_palm', 1.8, 2.4, 'plaza'));
+    }
+    if (f.kind === 'bench') {
+      boxSurf(scene, lit, `bench${f.x}`, 1.4, 0.45, 0.5, f.x, 0.25, f.z, 'metal_dark', 'plaza');
+    }
+    if (f.kind === 'bart_sign') {
+      boxSurf(scene, lit, 'signPost', 0.12, 2.6, 0.12, f.x, 0, f.z, 'metal_dark', 'plaza');
+      const panel = MeshBuilder.CreatePlane('bartSign', { width: 1.3, height: 0.55 }, scene);
+      panel.position.set(f.x + 0.7, 2.3, f.z);
+      panel.rotation.y = -Math.PI / 4;
+      panel.material = surfaceMaterial(scene, 'bart_sign', 'plaza', 'bartSignMat');
+      tag(panel, 'plaza');
+      lit.push(panel);
+    }
+  }
+}
+
+function buildStairwell(scene: Scene, lit: Mesh[]) {
+  const openZ = -1.2;
+  for (const side of [-1, 1] as const) {
+    const sx = side * 8;
+    for (let s = 0; s < 9; s++) {
+      const z = openZ - s * 1.05;
+      const y = -0.2 - s * 0.28;
+      ground(scene, lit, `st${side}${s}`, sx, z, 3.2, 1, y, 'concrete_station', 'stairs');
+    }
+  }
+  boxSurf(scene, lit, 'railN', 17, 0.9, 0.12, 0, 0.35, -6.2, 'metal_dark', 'stairs');
+  boxSurf(scene, lit, 'railW', 0.12, 0.9, 5, -8.5, 0.35, -3.5, 'metal_dark', 'stairs');
+  boxSurf(scene, lit, 'railE', 0.12, 0.9, 5, 8.5, 0.35, -3.5, 'metal_dark', 'stairs');
+
+  boxSurf(scene, lit, 'entRailS', 5.5, 0.75, 0.12, -5.8, 0.38, -1.4, 'metal_dark', 'plaza');
+  boxSurf(scene, lit, 'entRailN', 5.5, 0.75, 0.12, -5.8, 0.38, 1.7, 'metal_dark', 'plaza');
+  boxSurf(scene, lit, 'entRailW', 0.12, 0.75, 3.4, -8.2, 0.38, 0.2, 'metal_dark', 'plaza');
+}
+
+function buildStation(scene: Scene, lit: Mesh[]) {
+  const yf = -4.85;
+  ground(scene, lit, 'concFloor', 0, -12, 22, 18, yf, 'bart_tile', 'concourse');
+  boxSurf(scene, lit, 'concCeil', 22, 0.2, 18, 0, yf + 3.25, -12, 'concrete_station', 'concourse');
+  const meshes = lit;
+  const shell = (name: string, sx: number, sy: number, sz: number, x: number, y: number, z: number) =>
+    boxSurf(scene, meshes, name, sx, sy, sz, x, y, z, 'concrete_station', 'concourse');
+  shell('cW', 0.8, 3.6, 18, -11, yf + 1.6, -12);
+  shell('cE', 0.8, 3.6, 18, 11, yf + 1.6, -12);
+  shell('cN', 22, 3.6, 0.8, 0, yf + 1.6, -21);
+  shell('cS', 22, 3.6, 0.8, 0, yf + 1.6, -4);
+
+  for (let i = -1; i <= 1; i++) {
+    boxSurf(scene, lit, `gateL${i}`, 0.14, 1.25, 0.14, i * 1.5 - 0.65, yf + 0.62, -8.05, 'metal_dark', 'concourse');
+    boxSurf(scene, lit, `gateR${i}`, 0.14, 1.25, 0.14, i * 1.5 + 0.65, yf + 0.62, -8.05, 'metal_dark', 'concourse');
+    boxSurf(scene, lit, `gateA${i}`, 1.15, 0.1, 0.14, i * 1.5, yf + 1.05, -8.1, 'bart_sign', 'concourse');
+  }
+
+  const yp = -9.35;
+  ground(scene, lit, 'platFloor', 0, -17.5, 36, 10, yp, 'concrete_station', 'platform');
+  boxSurf(scene, lit, 'platCeil', 36, 0.2, 10, 0, yp + 3.35, -17.5, 'concrete_station', 'platform');
+  boxSurf(scene, lit, 'pW', 0.8, 3.6, 10, -18.5, yp + 1.6, -17.5, 'concrete_station', 'platform');
+  boxSurf(scene, lit, 'pE', 0.8, 3.6, 10, 18.5, yp + 1.6, -17.5, 'concrete_station', 'platform');
+  boxSurf(scene, lit, 'pN', 36, 3.6, 0.8, 0, yp + 1.6, -22.5, 'concrete_station', 'platform');
+}
+
+function buildTrain(scene: Scene, lit: Mesh[], trainRoot: TransformNode) {
+  trainRoot.position.set(0, -9.35, -17.5);
+  const shell = boxSurf(scene, lit, 'trainShell', 3.4, 2.9, 13.5, 0, 1.5, 0, 'train_side', 'train');
+  shell.parent = trainRoot;
+  shell.isVisible = false;
+
+  const carFloor = ground(scene, lit, 'carFloor', 0, 0, 2.7, 11.5, 0.05, 'bart_tile', 'train');
+  carFloor.parent = trainRoot;
+  const carCeil = boxSurf(scene, lit, 'carCeil', 2.7, 0.12, 11.5, 0, 2.45, 0, 'train_interior', 'train');
+  carCeil.parent = trainRoot;
+
+  for (const side of [-1.25, 1.25] as const) {
+    const wall = MeshBuilder.CreatePlane(`carWall${side}`, { width: 11, height: 2.2 }, scene);
+    wall.parent = trainRoot;
+    wall.position.set(side, 1.2, 0);
+    wall.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
+    wall.material = surfaceMaterial(scene, 'train_interior', 'train');
+    tag(wall, 'train');
+    lit.push(wall);
+    for (let z = -4; z <= 4; z += 2.5) {
+      const win = MeshBuilder.CreatePlane(`win${side}${z}`, { width: 1.1, height: 0.85 }, scene);
+      win.parent = trainRoot;
+      win.position.set(side * 1.26, 1.45, z);
+      win.rotation.y = wall.rotation.y;
+      win.material = surfaceMaterial(scene, 'window_glass', 'train');
+      tag(win, 'train');
+      lit.push(win);
+    }
+    for (let z = -3.5; z <= 3.5; z += 2.2) {
+      boxSurf(scene, lit, `seat${side}${z}`, 0.45, 0.55, 0.45, side * 0.65, 0.35, z, 'train_seat', 'train').parent =
+        trainRoot;
+    }
+  }
+
+  const doors: Mesh[] = [];
+  for (const side of [-1, 1] as const) {
+    const door = boxSurf(scene, lit, `door${side}`, 0.1, 2.05, 1.15, side * 1.55, 1.05, 0, 'metal_dark', 'train');
+    door.parent = trainRoot;
+    doors.push(door);
+  }
+  boxSurf(scene, lit, 'carEndFront', 2.6, 2.1, 0.12, 0, 1.05, -5.65, 'train_interior', 'train').parent = trainRoot;
+  boxSurf(scene, lit, 'carEndBack', 2.6, 2.1, 0.12, 0, 1.05, 5.65, 'train_interior', 'train').parent = trainRoot;
+  return doors;
 }
 
 export interface WorldRefs {
@@ -81,148 +261,48 @@ export function buildMission16World(scene: Scene): WorldRefs {
   const litMeshes: Mesh[] = [];
   const propBillboards: PropBillboard[] = [];
 
-  flatSlab(scene, litMeshes, 'missionRd', 52, 10, 0, 0.02, 0, 'asphalt', 'street');
-  flatSlab(scene, litMeshes, 'missSW', 52, 4, 0, 0.03, 7, 'sidewalk', 'street');
-  flatSlab(scene, litMeshes, 'missNW', 52, 4, 0, 0.03, -7, 'sidewalk', 'street');
-  flatSlab(scene, litMeshes, '16thRd', 10, 40, 0, 0.02, -2, 'asphalt', 'street');
-  flatSlab(scene, litMeshes, '16sw', 4, 40, 7, 0.03, -2, 'sidewalk', 'street');
-  flatSlab(scene, litMeshes, '16nw', 4, 40, -7, 0.03, -2, 'sidewalk', 'street');
-  flatSlab(scene, litMeshes, 'plaza', 22, 18, 0, 0.04, 4, 'concrete', 'plaza');
-
-  for (let i = -4; i <= 4; i++) {
-    box(scene, litMeshes, `xw${i}`, 1.2, 0.05, 8, i * 2.2, 0.06, 0, 'sidewalk', 'plaza', false);
-  }
-
-  box(scene, litMeshes, 'bldN1', 14, 10, 12, -18, 0, -14, 'stucco', 'street');
-  box(scene, litMeshes, 'bldN1win', 12, 6, 0.4, -18, 4, -7.9, 'window', 'street', false);
-  box(scene, litMeshes, 'bldN2', 11, 8, 11, -5, 0, -14.5, 'brick', 'street');
-  box(scene, litMeshes, 'bldN3', 13, 12, 13, 10, 0, -15, 'stucco', 'street');
-  box(scene, litMeshes, 'N3store', 12, 3.5, 2.5, 10, 0, -8.8, 'awning_red', 'plaza', false);
-  box(scene, litMeshes, 'bldN4', 10, 9, 10, 22, 0, -14, 'brick', 'street');
-
-  box(scene, litMeshes, 'bldS1', 12, 11, 12, -16, 0, 14, 'brick', 'street');
-  box(scene, litMeshes, 'bldS2', 14, 8, 10, -2, 0, 15, 'stucco', 'street');
-  const mural = box(scene, litMeshes, 'muralWall', 7, 4.5, 0.5, -15, 2.25, 6, 'mural', 'plaza', false);
-  mural.position.set(-15.2, 2.25, 6);
-  box(scene, litMeshes, 'bldS3', 11, 10, 11, 16, 0, 14, 'stucco', 'street');
-  box(scene, litMeshes, 'bldSfill', 6, 9, 8, 8, 0, 12, 'brick', 'street', false);
-  box(scene, litMeshes, 'fireEsc', 1.2, 9, 0.3, 18, 4.5, 12, 'metal', 'street', false);
-  for (let z = 8; z <= 18; z += 4) {
-    box(scene, litMeshes, `wFace${z}`, 0.6, 9, 3.5, -17.5, 0, z, 'brick', 'street', false);
-    box(scene, litMeshes, `eFace${z}`, 0.6, 8, 3.5, 17.5, 0, z - 1, 'stucco', 'street', false);
-  }
-  box(scene, litMeshes, 'northWall', 52, 12, 1.2, 0, 0, -19.5, 'brick', 'street', false);
-
-  box(scene, litMeshes, 'kioskW', 5, 3.2, 5, -7.5, 0, -3, 'metal', 'plaza', false);
-  box(scene, litMeshes, 'kioskE', 5, 3.2, 5, 7.5, 0, -3, 'metal', 'plaza', false);
-  for (let s = 0; s < 10; s++) {
-    const y = -0.3 - s * 0.95;
-    const z = -5 - s;
-    flatSlab(scene, litMeshes, `stepW${s}`, 3.5, 1, -7.5, y, z, 'concrete', 'stairs');
-    flatSlab(scene, litMeshes, `stepE${s}`, 3.5, 1, 7.5, y, z, 'concrete', 'stairs');
-  }
-
-  flatSlab(scene, litMeshes, 'concourse', 24, 20, 0, -4.8, -12, 'tile', 'concourse');
-  flatSlab(scene, litMeshes, 'concCeil', 24, 20, 0, -2.6, -12, 'concrete', 'concourse', Math.PI);
-  box(scene, litMeshes, 'concW', 1, 4, 20, -12.5, -6.8, -12, 'concrete', 'concourse');
-  box(scene, litMeshes, 'concE', 1, 4, 20, 12.5, -6.8, -12, 'concrete', 'concourse');
-  box(scene, litMeshes, 'concN', 24, 4, 1, 0, -6.8, -22.5, 'concrete', 'concourse');
-  box(scene, litMeshes, 'fareGate', 6, 2.5, 0.6, 0, -3.5, -8, 'metal', 'stairs', false);
-
-  flatSlab(scene, litMeshes, 'platform', 40, 8, 0, -9.4, -18, 'concrete', 'platform');
-  flatSlab(scene, litMeshes, 'platCeil', 40, 8, 0, -6.2, -18, 'concrete', 'platform', Math.PI);
-  box(scene, litMeshes, 'platEdge', 40, 1.2, 0.5, 0, -9, -22, 'metal', 'platform', false);
+  buildMissionStreet(scene, litMeshes);
+  buildFacades(scene, litMeshes);
+  buildPlazaFeatures(scene, litMeshes, propBillboards);
+  buildStairwell(scene, litMeshes);
+  buildStation(scene, litMeshes);
 
   const trainRoot = new TransformNode('trainRoot', scene);
-  trainRoot.position.set(0, -9.4, -18);
-  const car = MeshBuilder.CreateBox('trainCar', { width: 3.2, height: 2.8, depth: 14 }, scene);
-  car.parent = trainRoot;
-  car.position.y = 1.4;
-  car.material = makeDoomMaterial(scene, 'carMat', makePixelTexture(scene, 'carTex', 'metal', 48, 32), 'train');
-  tag(car, 'train');
-  litMeshes.push(car);
+  const doorPanels = buildTrain(scene, litMeshes, trainRoot);
 
-  const floorIn = MeshBuilder.CreateGround('carFloor', { width: 2.6, height: 11 }, scene);
-  floorIn.parent = trainRoot;
-  floorIn.position.y = 0.05;
-  const ceilIn = MeshBuilder.CreateGround('carCeil', { width: 2.6, height: 11 }, scene);
-  ceilIn.parent = trainRoot;
-  ceilIn.position.y = 2.35;
-  ceilIn.rotation.x = Math.PI;
-  const wallTex = makePixelTexture(scene, 'carWallTex', 'metal', 32, 32);
-  const tileTex = makePixelTexture(scene, 'carTileTex', 'tile', 32, 32);
-  floorIn.material = makeDoomMaterial(scene, 'carTileMat', tileTex, 'train');
-  ceilIn.material = makeDoomMaterial(scene, 'carWallMat', wallTex, 'train');
-  tag(floorIn, 'train');
-  tag(ceilIn, 'train');
-  litMeshes.push(floorIn, ceilIn);
-  for (const side of [-1.3, 1.3] as const) {
-    const wall = MeshBuilder.CreatePlane(`carSide${side}`, { width: 11, height: 2.3 }, scene);
-    wall.parent = trainRoot;
-    wall.position.set(side, 1.2, 0);
-    wall.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
-    wall.material = makeDoomMaterial(scene, `carSideMat${side}`, wallTex, 'train');
-    tag(wall, 'train');
-    litMeshes.push(wall);
-  }
-  floorIn.isVisible = false;
-  ceilIn.isVisible = false;
-
-  const doorPanels: Mesh[] = [];
-  for (const side of [-1, 1] as const) {
-    const door = MeshBuilder.CreateBox(`door${side}`, { width: 0.12, height: 2.1, depth: 1.2 }, scene);
-    door.parent = trainRoot;
-    door.position.set(side * 1.55, 1.1, 0);
-    const dMat = makeDoomMaterial(scene, `doorM${side}`, makePixelTexture(scene, `doorT${side}`, 'metal', 8, 16), 'train');
-    door.material = dMat;
-    tag(door, 'train');
-    litMeshes.push(door);
-    doorPanels.push(door);
-  }
-
-  for (const lx of [-16, -6, 6, 16]) {
-    box(scene, litMeshes, `pole${lx}`, 0.25, 6, 0.25, lx, 0, 6.5, 'metal', 'street', false);
-    box(scene, litMeshes, `lamp${lx}`, 1.2, 0.2, 0.4, lx, 5.8, 6.5, 'metal', 'street', false);
+  for (const lx of [-14, 0, 14]) {
+    boxSurf(scene, litMeshes, `lampP${lx}`, 0.2, 5.5, 0.2, lx, 0, 9.5, 'metal_dark', 'street');
+    const bulb = MeshBuilder.CreateBox(`lampB${lx}`, { width: 0.5, height: 0.15, depth: 0.35 }, scene);
+    bulb.position.set(lx, 5.6, 9.5);
+    const lm = new StandardMaterial(`lb${lx}`, scene);
+    lm.disableLighting = true;
+    lm.emissiveColor = new Color3(1, 0.95, 0.75);
+    lm.diffuseColor = Color3.Black();
+    bulb.material = lm;
+    tag(bulb, 'street');
+    litMeshes.push(bulb);
   }
 
   const tunnelLights: Mesh[] = [];
-  for (let i = 0; i < 8; i++) {
-    const bulb = MeshBuilder.CreateBox(`tlight${i}`, { width: 0.4, height: 0.2, depth: 2 }, scene);
-    bulb.position.set(0, -8.5, -26 - i * 4);
-    const tm = new StandardMaterial(`tlm${i}`, scene);
+  for (let i = 0; i < 6; i++) {
+    const bulb = MeshBuilder.CreateBox(`tun${i}`, { width: 3.5, height: 0.15, depth: 0.6 }, scene);
+    bulb.position.set(0, -6.8, -23 - i * 5);
+    const tm = new StandardMaterial(`tl${i}`, scene);
     tm.disableLighting = true;
-    tm.emissiveColor = new Color3(0.9, 0.85, 0.55);
+    tm.emissiveColor = new Color3(0.85, 0.9, 0.95);
     tm.diffuseColor = Color3.Black();
-    tm.specularColor = Color3.Black();
     bulb.material = tm;
-    tag(bulb, 'tunnel');
+    tag(bulb, 'concourse');
     tunnelLights.push(bulb);
+    litMeshes.push(bulb);
   }
 
-  const propTex = makePropTextures(scene);
-  const propSpots: { id: string; kind: keyof typeof propTex; x: number; z: number; sector: SectorId; w: number; h: number }[] = [
-    { id: 'trash1', kind: 'trash', x: -3, z: 6, sector: 'plaza', w: 0.45, h: 0.55 },
-    { id: 'news1', kind: 'news', x: 8, z: 7, sector: 'plaza', w: 0.5, h: 0.65 },
-    { id: 'sign1', kind: 'sign', x: -12, z: 3, sector: 'street', w: 0.7, h: 0.9 },
-    { id: 'trash2', kind: 'trash', x: 14, z: -5, sector: 'street', w: 0.45, h: 0.55 },
-  ];
-  for (const p of propSpots) {
-    const mesh = MeshBuilder.CreatePlane(p.id, { width: p.w, height: p.h }, scene);
-    mesh.billboardMode = Mesh.BILLBOARDMODE_Y;
-    mesh.position.set(p.x, p.h * 0.5, p.z);
-    const mat = new StandardMaterial(`${p.id}Mat`, scene);
-    mat.disableLighting = true;
-    mat.emissiveTexture = propTex[p.kind];
-    mat.diffuseTexture = propTex[p.kind];
-    mat.diffuseColor = Color3.Black();
-    mat.specularColor = Color3.Black();
-    mat.emissiveColor = Color3.White();
-    mat.useAlphaFromDiffuseTexture = true;
-    mat.backFaceCulling = false;
-    mesh.material = mat;
-    tag(mesh, p.sector);
-    propBillboards.push({ id: p.id, mesh, x: p.x, z: p.z, sector: p.sector });
-  }
+  propsSprites(scene, litMeshes, propBillboards);
 
   return { trainRoot, tunnelLights, doorPanels, litMeshes, propBillboards };
+}
+
+function propsSprites(scene: Scene, lit: Mesh[], props: PropBillboard[]) {
+  props.push(spriteBillboard(scene, lit, 'trash1', -3.5, 0, 9, 'trash', 0.5, 0.65, 'plaza'));
+  props.push(spriteBillboard(scene, lit, 'trash2', 9, 0, -3, 'trash', 0.5, 0.65, 'street'));
 }

@@ -7,8 +7,10 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { buildMission16World } from '../world/buildMission16.ts';
-import { clearColliders, pushCircle } from '../world/collision.ts';
-import { makeClipperTexture, makeZombieFrames } from '../textures/procedural.ts';
+import { pushCircle } from '../world/collision.ts';
+import { makeClipperTexture } from '../textures/procedural.ts';
+import { makeZombieFrames } from '../textures/sprites.ts';
+import { attachPalettePostProcess } from '../render/palettePostProcess.ts';
 import type { GameState } from '../game/state.ts';
 import {
   SECTOR_BRIGHTNESS,
@@ -29,6 +31,7 @@ export interface GameScene {
   clipperMesh: Mesh | null;
   syncFromState: (state: GameState) => void;
   pushPlayer: (px: number, pz: number, nx: number, nz: number) => { x: number; z: number };
+  applyPlayPal: (rgb: Uint8Array) => void;
 }
 
 const EYE = 1.65;
@@ -67,15 +70,21 @@ export function createGameScene(canvas: HTMLCanvasElement): GameScene {
   scene.gravity = new Vector3(0, -0.4, 0);
   scene.fogMode = Scene.FOGMODE_NONE;
 
-  clearColliders();
   const world = buildMission16World(scene);
 
-  const camera = new UniversalCamera('playerCam', new Vector3(-10, EYE, 14), scene);
+  const camera = new UniversalCamera('playerCam', new Vector3(-5.5, EYE, 11), scene);
   camera.minZ = 0.05;
   camera.fov = 1.05;
   camera.checkCollisions = false;
   camera.applyGravity = false;
   camera.inputs.clear();
+
+  let paletteAttached = false;
+  const applyPlayPal = (rgb: Uint8Array) => {
+    if (paletteAttached) return;
+    attachPalettePostProcess(camera, scene, rgb);
+    paletteAttached = true;
+  };
 
   const zombieFrames = makeZombieFrames(scene);
   const zombieMeshes: Mesh[] = [];
@@ -109,9 +118,9 @@ export function createGameScene(canvas: HTMLCanvasElement): GameScene {
     const tod = todLighting(state.timeOfDay);
     scene.clearColor = new Color4(tod.sky[0], tod.sky[1], tod.sky[2], 1);
 
-    const px = state.mapId === 'bart-car' ? 0 : state.px;
-    const pz = state.mapId === 'bart-car' ? -18 : state.pz;
-    const py = state.mapId === 'bart-car' ? -8.2 : state.py;
+    const px = state.mapId === 'bart-car' ? state.px : state.px;
+    const pz = state.mapId === 'bart-car' ? state.pz : state.pz;
+    const py = state.mapId === 'bart-car' ? -7.7 : state.py;
 
     aimHorizontal(px, py, pz, state.angle);
 
@@ -166,9 +175,8 @@ export function createGameScene(canvas: HTMLCanvasElement): GameScene {
     const inCar = state.mapId === 'bart-car';
     const ride = state.trainRiding && inCar;
     world.trainRoot.getChildMeshes().forEach((m) => {
-      const inner = m.name.startsWith('car') && m.name !== 'trainCar';
-      if (m.name === 'trainCar') m.isVisible = !inCar;
-      else if (inner) m.isVisible = inCar;
+      if (m.name === 'trainShell') m.isVisible = !inCar;
+      else m.isVisible = inCar || m.name.startsWith('door');
     });
     world.doorPanels.forEach((d, i) => {
       d.scaling.x = state.trainDoorsClosed ? 0.15 : 1;
@@ -192,5 +200,6 @@ export function createGameScene(canvas: HTMLCanvasElement): GameScene {
     clipperMesh,
     syncFromState,
     pushPlayer,
+    applyPlayPal,
   };
 }
