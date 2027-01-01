@@ -1,0 +1,208 @@
+import { VIEW_W, VIEW_H } from './engine/constants.ts';
+import { buildTextures } from './engine/textures.ts';
+import { SectorRenderer, buildPhoneTexture } from './engine/renderer.ts';
+import type { SpriteDraw } from './engine/renderer.ts';
+import { buildZombieTexture } from './game/zombieTexture.ts';
+import {
+  updateGame,
+  currentMap,
+  skyForTime,
+  MOUSE_SENS,
+  setHarnessClock,
+} from './game/gameState.ts';
+import { drawHud, setupHudCanvas } from './hud/drawHud.ts';
+import { bootHarnessState, installSfDoomHarness, startMissionEvents } from './debug/sfdoomHarness.ts';
+import type { GameRuntime } from './game/runtime.ts';
+
+const params = new URLSearchParams(location.search);
+const fastTime = params.has('fasttime') || params.has('fastTime');
+const seedParam = params.get('seed');
+const bootSeed = seedParam ? Number(seedParam) : 42;
+
+const gameCanvas = document.getElementById('game') as HTMLCanvasElement;
+const hudCanvas = document.getElementById('hud') as HTMLCanvasElement;
+const frame = document.getElementById('game-frame') as HTMLDivElement;
+const hint = document.getElementById('click-lock-hint') as HTMLDivElement;
+
+gameCanvas.width = VIEW_W;
+gameCanvas.height = VIEW_H;
+setupHudCanvas(hudCanvas);
+
+const gctx = gameCanvas.getContext('2d', { alpha: false })!;
+const hctx = hudCanvas.getContext('2d')!;
+gctx.imageSmoothingEnabled = false;
+hctx.imageSmoothingEnabled = false;
+
+const renderer = new SectorRenderer(gctx);
+const textures = buildTextures();
+const zombieTexIndex = textures.length;
+textures.push(buildZombieTexture());
+const phoneTexIndex = textures.length;
+textures.push(buildPhoneTexture());
+
+const rt: GameRuntime = bootHarnessState(bootSeed, fastTime);
+startMissionEvents();
+
+let pointerLocked = false;
+let lastT = performance.now();
+
+function resize() {
+  const maxW = window.innerWidth;
+  const maxH = window.innerHeight;
+  const aspect = VIEW_W / (VIEW_H + 48);
+  let w = maxW;
+  let h = w / aspect;
+  if (h > maxH) {
+    h = maxH;
+    w = h * aspect;
+  }
+  frame.style.width = `${Math.floor(w)}px`;
+  frame.style.height = `${Math.floor(h)}px`;
+}
+
+window.addEventListener('resize', resize);
+resize();
+
+const keys = new Set<string>();
+
+window.addEventListener('keydown', (e) => {
+  keys.add(e.key.toLowerCase());
+  if (e.key === 'ArrowLeft') keys.add('arrowleft');
+  if (e.key === 'ArrowRight') keys.add('arrowright');
+  if (e.key.toLowerCase() === 'e') rt.input.interact = true;
+  if (e.key.toLowerCase() === 'f') rt.input.photo = true;
+  if (e.key.toLowerCase() === 'm') rt.input.mapToggle = true;
+});
+window.addEventListener('keyup', (e) => {
+  keys.delete(e.key.toLowerCase());
+  if (e.key === 'ArrowLeft') keys.delete('arrowleft');
+  if (e.key === 'ArrowRight') keys.delete('arrowright');
+});
+
+function syncKeys() {
+  rt.input.moveF = (keys.has('w') ? 1 : 0) + (keys.has('s') ? -1 : 0);
+  rt.input.moveS = (keys.has('d') ? 1 : 0) + (keys.has('a') ? -1 : 0);
+  rt.input.turn = (keys.has('arrowright') ? 1 : 0) + (keys.has('arrowleft') ? -1 : 0);
+}
+
+document.addEventListener('pointerlockchange', () => {
+  pointerLocked = document.pointerLockElement === gameCanvas;
+  hint.classList.toggle('hidden', pointerLocked);
+});
+
+hint.addEventListener('click', () => {
+  gameCanvas.requestPointerLock();
+});
+
+gameCanvas.addEventListener('mousemove', (e) => {
+  if (!pointerLocked) return;
+  rt.state.angle -= e.movementX * MOUSE_SENS;
+});
+
+let touchId: number | null = null;
+let touchStart = { x: 0, y: 0 };
+gameCanvas.addEventListener('touchstart', (e) => {
+  if (e.touches.length === 1) {
+    touchId = e.touches[0].identifier;
+    touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  }
+});
+gameCanvas.addEventListener('touchmove', (e) => {
+  for (const t of e.touches) {
+    if (t.identifier === touchId) {
+      const dx = t.clientX - touchStart.x;
+      const dy = t.clientY - touchStart.y;
+      rt.input.moveF = clamp(dy / -60, -1, 1);
+      rt.input.turn = clamp(dx / 80, -1, 1);
+    }
+  }
+});
+gameCanvas.addEventListener('touchend', () => {
+  touchId = null;
+  rt.input.moveF = 0;
+  rt.input.turn = 0;
+});
+
+function clamp(v: number, lo: number, hi: number) {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+function buildSprites(): SpriteDraw[] {
+  const state = rt.state;
+  const sprites: SpriteDraw[] = [];
+  for (const t of state.things) {
+    if (t.kind === 'ticket') sprites.push({ x: t.x, y: t.y, tex: 5, scale: 0.35 });
+    if (t.kind === 'sign') sprites.push({ x: t.x, y: t.y, tex: 6, scale: 0.9 });
+    if (t.kind === 'photo') sprites.push({ x: t.x, y: t.y, tex: 2, scale: t.id === 'mural' ? 1.4 : 0.8 });
+    if (t.kind === 'board') sprites.push({ x: t.x, y: t.y, tex: 7, scale: 0.6 });
+  }
+  if (state.mapId === '16th-plaza') {
+    for (const z of state.zombies) {
+      sprites.push({ x: z.x, y: z.y, tex: zombieTexIndex, scale: 1.1, tint: [200, 80, 220] });
+    }
+  }
+  return sprites;
+}
+
+function paintFrame() {
+  const state = rt.state;
+  const map = currentMap(state);
+  const sky = skyForTime(state.timeOfDay);
+  const floorTint: [number, number, number] = [
+    55 + sky.horizon[0] * 0.15,
+    50 + sky.horizon[1] * 0.12,
+    45 + sky.horizon[2] * 0.1,
+  ];
+  const phoneTex = textures[phoneTexIndex];
+
+  renderer.renderFrame({
+    px: state.px,
+    py: state.py,
+    angle: state.angle,
+    walls: map.walls,
+    sectors: map.sectors,
+    textures,
+    sprites: buildSprites(),
+    sky,
+    floorTint,
+    phoneRaised: state.phoneRaised,
+    phoneTex,
+    trainWindowStripe: state.mapId === 'bart-car' ? state.trainProgress * 40 : undefined,
+  });
+
+  hctx.clearRect(0, 0, hudCanvas.width, hudCanvas.height);
+  hctx.drawImage(gameCanvas, 0, 0);
+  drawHud(hctx, state);
+}
+
+function frameLoop(now: number) {
+  const dt = Math.min(0.05, (now - lastT) / 1000);
+  lastT = now;
+  setHarnessClock(0);
+  syncKeys();
+
+  const pulseInteract = rt.input.interact;
+  const pulsePhoto = rt.input.photo;
+  const pulseMap = rt.input.mapToggle;
+
+  updateGame(rt, dt);
+
+  if (pulseInteract && !rt.input.interact) rt.input.interact = false;
+  if (pulsePhoto && !rt.input.photo) rt.input.photo = false;
+  if (pulseMap && !rt.input.mapToggle) rt.input.mapToggle = false;
+
+  paintFrame();
+  requestAnimationFrame(frameLoop);
+}
+
+requestAnimationFrame(frameLoop);
+
+declare global {
+  interface Window {
+    __sfdoom: import('./debug/sfdoomHarness.ts').SfDoomApi;
+  }
+}
+
+window.__sfdoom = installSfDoomHarness(rt, paintFrame);
+
+export {};

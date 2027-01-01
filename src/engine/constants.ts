@@ -1,0 +1,10 @@
+export const VIEW_W = 640;
+export const VIEW_H = 400;
+export const FOV = Math.PI / 2.4;
+export const EYE_Z = 1.6;
+export const MOVE_SPEED = 3.2;
+export const TURN_SPEED = 2.4;
+export const MOUSE_SENS = 0.0022;
+export const INTERACT_DIST = 1.8;
+export const ZOMBIE_RADIUS = 0.55;
+export const PLAYER_RADIUS = 0.35;

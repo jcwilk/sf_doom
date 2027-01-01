@@ -1,0 +1,63 @@
+export type GameEventName =
+  | 'mission.started'
+  | 'train.boarded'
+  | 'train.arrived:24th'
+  | 'photo.taken:mural'
+  | 'photo.taken:plaza'
+  | 'collectible.picked:ticket'
+  | 'collectible.noted:sign'
+  | 'hazard.hit:zombie'
+  | 'map.opened'
+  | 'map.closed'
+  | 'mission.completed'
+  | 'tod.changed';
+
+export type ScenarioStep =
+  | { type: 'reset'; seed?: number }
+  | { type: 'wait'; ms: number }
+  | { type: 'tick'; dt: number; times: number }
+  | { type: 'setInput'; input: Record<string, number | boolean> }
+  | { type: 'action'; name: 'interact' | 'photo' | 'toggleMap' }
+  | {
+      type: 'teleport';
+      map: '16th-plaza' | 'bart-car' | '24th-plaza';
+      x: number;
+      y: number;
+      angle?: number;
+    }
+  | { type: 'setTimeScale'; scale: number }
+  | { type: 'setTrainRideSeconds'; sec: number }
+  | { type: 'setTimeOfDay'; t: number }
+  | { type: 'screenshot'; name: string }
+  | { type: 'waitForEvent'; event: GameEventName; timeoutMs?: number };
+
+export interface ScenarioDef {
+  id: string;
+  title: string;
+  viewports: string[];
+  expectEvents: GameEventName[];
+  steps: ScenarioStep[];
+}
+
+export interface ViewportDef {
+  id: string;
+  width: number;
+  height: number;
+  deviceScaleFactor: number;
+}
+
+export interface ScenarioRunResult {
+  scenarioId: string;
+  viewportId: string;
+  pass: boolean;
+  missingEvents: GameEventName[];
+  eventsSeen: GameEventName[];
+  screenshots: { name: string; path: string }[];
+  error?: string;
+}
+
+export interface PlaytestSummary {
+  generatedAt: string;
+  pass: boolean;
+  runs: ScenarioRunResult[];
+}
