@@ -52,8 +52,15 @@ function loadTex(scene: Scene, file: string, name: string, alpha?: boolean): Tex
   const hit = cache.get(path);
   if (hit) return hit;
 
-  // All world textures use WRAP + NEAREST (no mipmaps) for crisp Doom pixel look without grazing-angle banding.
-  const tex = new Texture(path, scene, true, true, Texture.NEAREST_SAMPLINGMODE);
+  // Nearest magnification preserves crisp Doom pixels up close; opaque textures enable mipmaps with
+  // nearest-mipmap minification to stop far floor/ceiling shimmer, while alpha cutouts stay unmipped.
+  const tex = new Texture(
+    path,
+    scene,
+    !!alpha,
+    true,
+    alpha ? Texture.NEAREST_SAMPLINGMODE : Texture.NEAREST_NEAREST_MIPNEAREST,
+  );
   tex.name = name;
   tex.wrapU = Texture.WRAP_ADDRESSMODE;
   tex.wrapV = Texture.WRAP_ADDRESSMODE;

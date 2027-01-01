@@ -108,31 +108,36 @@ function drawTransitMap(ctx: CanvasRenderingContext2D, state: GameState) {
   ctx.lineTo(480, 120);
   ctx.stroke();
   const stops = [
-    { label: '16th St', x: 160, y: 260 },
-    { label: '24th St', x: 480, y: 120 },
+    { label: '16th St', x: 160, y: 260, lx: 172, ly: 276 },
+    { label: '24th St', x: 480, y: 120, lx: 492, ly: 136 },
   ];
-  ctx.fillStyle = '#e8d8a0';
-  ctx.font = 'bold 10px "Courier New", monospace';
-  for (const s of stops) ctx.fillText(s.label, s.x - 20, s.y - 8);
-  const px = 160 + (state.px + 10) * 4;
-  const py = 260 + (state.pz - 4) * 2;
+  ctx.font = 'bold 11px "Courier New", monospace';
+  for (const s of stops) {
+    ctx.fillStyle = '#080c10';
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#f0a030';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = '#e8d8a0';
+    ctx.fillText(s.label, s.lx, s.ly);
+  }
+  const px = Math.max(40, Math.min(VIEW_W - 44, 160 + (state.px + 10) * 4));
+  const py = Math.max(64, Math.min(VIEW_H - 20, 260 + (state.pz - 4) * 2));
   ctx.fillStyle = '#40e050';
   ctx.beginPath();
-  ctx.arc(Math.max(40, Math.min(VIEW_W - 20, px)), Math.max(40, Math.min(VIEW_H - 20, py)), 5, 0, Math.PI * 2);
+  ctx.arc(px, py, 5, 0, Math.PI * 2);
   ctx.fill();
+  ctx.fillStyle = '#e0e8f0';
+  ctx.font = 'bold 10px "Courier New", monospace';
+  ctx.fillText('YOU', px + 8, py + 4);
   ctx.fillStyle = '#c0d0e0';
   ctx.font = 'bold 14px "Courier New", monospace';
   ctx.fillText('MUNI / BART — 16TH MISSION', 24, 32);
   ctx.fillStyle = '#88a0b0';
   ctx.font = '11px "Courier New", monospace';
   ctx.fillText('Mission slice — tap M to close', 24, 52);
-  ctx.fillStyle = '#ff4040';
-  ctx.beginPath();
-  ctx.arc(400, 240, 7, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#e0e8f0';
-  ctx.fillText('YOU', 412, 244);
-  void state;
 }
 
 export function drawHud(ctx: CanvasRenderingContext2D, state: GameState) {

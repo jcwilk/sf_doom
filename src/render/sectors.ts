@@ -9,13 +9,13 @@ export type SectorId =
   | 'train';
 
 export const SECTOR_BRIGHTNESS: Record<SectorId, number> = {
-  street: 1,
-  plaza: 0.94,
-  stairs: 0.78,
-  concourse: 0.82,
-  platform: 0.76,
-  tunnel: 0.62,
-  train: 0.88,
+  street: 1.0,
+  plaza: 1.0,
+  stairs: 0.98,
+  concourse: 0.96,
+  platform: 0.95,
+  tunnel: 0.8,
+  train: 1.0,
 };
 
 export function sectorAt(px: number, pz: number): SectorId {
@@ -34,12 +34,8 @@ export function sectorAt(px: number, pz: number): SectorId {
 }
 
 export function distanceLightBand(dist: number): number {
-  if (dist < 5) return 1;
-  if (dist < 11) return 0.82;
-  if (dist < 18) return 0.66;
-  if (dist < 26) return 0.52;
-  if (dist < 34) return 0.4;
-  return 0.32;
+  const t = Math.max(0, Math.min(1, (dist - 10) / 45));
+  return 1 - t * 0.24;
 }
 
 export interface TodLighting {

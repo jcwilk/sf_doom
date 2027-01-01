@@ -72,9 +72,9 @@ export function createInitialState(seed: number, fastTime: boolean): GameState {
   const state: GameState = {
     mapId: '16th-plaza',
     layer: 'street',
-    px: -11,
-    pz: 22,
-    angle: -Math.PI / 2,
+    px: -4.2,
+    pz: 24.0,
+    angle: -1.25,
     py: PLAYER_HEIGHT,
     stunUntil: 0,
     message: 'Explore 16th & Mission. Clipper card on the plaza. Photograph the mural.',
@@ -93,7 +93,7 @@ export function createInitialState(seed: number, fastTime: boolean): GameState {
     trainRiding: false,
     phoneRaised: false,
     transitMapOpen: false,
-    timeOfDay: fastTime ? 0.35 : 0.28,
+    timeOfDay: fastTime ? 0.42 : 0.42,
     phase: 'explore',
     fareGatePassed: false,
   };
