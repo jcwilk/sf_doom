@@ -46,6 +46,7 @@ for (const def of list) {
   const jsonl: string[] = [];
   configureEventBus({
     jsonlSink: (line) => jsonl.push(line),
+    echoConsole: false,
   });
 
   const scenario = cliSeed !== undefined ? { ...def, seed: cliSeed } : def;

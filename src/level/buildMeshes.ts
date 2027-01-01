@@ -24,6 +24,7 @@ function sectorIdFromTag(tag: string): SectorId {
 }
 
 export interface LevelMeshMeta {
+  sectorId: string;
   sector: SectorId;
   layer: LevelLayer;
   sectorLight: number;
@@ -49,6 +50,7 @@ function attachMeta(
 ): SectorId {
   const sector = sectorIdFromTag(sec.tag);
   mesh.metadata = {
+    sectorId: sec.id,
     sector,
     layer: sec.layer,
     sectorLight: sec.light,

@@ -188,7 +188,7 @@ export function installSfDoomHarness(
       const errors: string[] = [];
       for (const step of def.steps) {
         if (ticksRun.n >= maxTicks) break;
-        const err = executeScenarioStep(host, step, maxTicks, ticksRun);
+        const err = executeScenarioStep(host, step, maxTicks, ticksRun, syncRender);
         if (err) errors.push(err);
       }
       syncRender();

@@ -10,6 +10,10 @@ export interface DebugOverlayFlags {
   fps: boolean;
   simTick: number;
   fpsValue: number;
+  perfFrameMs?: number;
+  perfDrawCalls?: number;
+  perfActiveMeshes?: number;
+  perfVertices?: number;
 }
 
 export function parseDebugFlags(param: string | null): Omit<DebugOverlayFlags, 'fpsValue' | 'simTick'> {
@@ -91,7 +95,12 @@ export function drawDebugOverlays(
   if (flags.fps) {
     ctx.fillStyle = '#fff';
     ctx.font = '10px monospace';
-    ctx.fillText(`tick ${flags.simTick}  fps ${flags.fpsValue.toFixed(0)}`, 4, VIEW_H - 4);
+    let line = `tick ${flags.simTick}  fps ${flags.fpsValue.toFixed(0)}`;
+    if (flags.perfFrameMs !== undefined) {
+      line += `  ${flags.perfFrameMs.toFixed(1)}ms  dc ${flags.perfDrawCalls ?? 0}`;
+      line += `  mesh ${flags.perfActiveMeshes ?? 0}  vert ${flags.perfVertices ?? 0}`;
+    }
+    ctx.fillText(line, 4, VIEW_H - 4);
   }
 
   ctx.restore();

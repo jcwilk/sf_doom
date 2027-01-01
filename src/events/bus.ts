@@ -5,15 +5,17 @@ export type EventSink = (line: string) => void;
 let log: SimEvent[] = [];
 let sinks: EventSink[] = [];
 let jsonlFileSink: EventSink | null = null;
+let echoConsole = false;
 
-export function configureEventBus(opts?: { jsonlSink?: EventSink }) {
+export function configureEventBus(opts?: { jsonlSink?: EventSink; echoConsole?: boolean }) {
   if (opts?.jsonlSink) jsonlFileSink = opts.jsonlSink;
+  if (opts?.echoConsole !== undefined) echoConsole = opts.echoConsole;
 }
 
 export function emitSim(event: SimEvent) {
   log.push(event);
   const line = JSON.stringify(event);
-  if (typeof console !== 'undefined') {
+  if (echoConsole && typeof console !== 'undefined') {
     console.debug('[sfdoom]', line);
   }
   for (const s of sinks) s(line);

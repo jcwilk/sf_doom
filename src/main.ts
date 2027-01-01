@@ -8,6 +8,8 @@ import { SimHost } from './sim/host.ts';
 import { SIM_DT } from './sim/constants.ts';
 import { drawDebugOverlays, parseDebugFlags } from './debug/overlays.ts';
 import type { AreaName } from './events/catalog.ts';
+import { emit } from './events/bus.ts';
+import { setEventContext } from './events/context.ts';
 
 let gamePalette = buildPalette256();
 let quantizedView: HTMLCanvasElement | null = null;
@@ -18,7 +20,11 @@ const bootSeed = params.get('seed') ? Number(params.get('seed')) : 42;
 const bootArea = params.get('area');
 const bootTime = params.get('time');
 const bootScenario = params.get('scenario');
+const perfMode = params.has('perf') || bootScenario === 'perf_journey';
 const debugFlags = parseDebugFlags(params.get('debug'));
+if (perfMode) {
+  debugFlags.fps = true;
+}
 
 const gameCanvas = document.getElementById('game') as HTMLCanvasElement;
 const hudCanvas = document.getElementById('hud') as HTMLCanvasElement;
@@ -46,6 +52,9 @@ let fpsSmoothed = 60;
 
 function resize() {
   applyFrameSize(frame, hudCanvas, window.innerWidth, window.innerHeight);
+  // Always render at VIEW_W×VIEW_H texels (DR-style internal res); CSS upscales with nearest HUD paint.
+  gameCanvas.width = VIEW_W;
+  gameCanvas.height = VIEW_H;
   gs.engine.setHardwareScalingLevel(1);
   gs.engine.resize();
 }
@@ -141,6 +150,13 @@ export function renderAndPaint() {
   gs.scene.render();
   quantizedView = gameCanvas;
   paintFrame();
+  if (perfMode) {
+    const area = host.getState().area;
+    if (area && area !== lastPerfArea) {
+      emitPerfArea(area);
+      lastPerfArea = area;
+    }
+  }
 }
 
 function paintFrame() {
@@ -152,14 +168,45 @@ function paintFrame() {
     hctx.fillRect(0, 0, VIEW_W, VIEW_H);
   }
   drawHud(hctx, state);
+  const pf = perfMode || debugFlags.fps ? gs.readFramePerf() : null;
   drawDebugOverlays(hctx, state, {
     ...debugFlags,
     simTick: host.clock.tick,
     fpsValue: fpsSmoothed,
+    ...(pf
+      ? {
+          perfFrameMs: pf.frameMs,
+          perfDrawCalls: pf.drawCalls,
+          perfActiveMeshes: pf.activeMeshes,
+          perfVertices: pf.totalVertices,
+        }
+      : {}),
   });
 }
 
 let autoLoop = true;
+let lastPerfArea: AreaName | null = null;
+const perfAreasSeen = new Set<AreaName>();
+
+function emitPerfArea(area: AreaName) {
+  const pf = gs.readFramePerf();
+  const merge = gs.meshMergeStats;
+  setEventContext(host.clock.tick, host.clock.time);
+  emit({
+    type: 'perf_area',
+    tick: host.clock.tick,
+    ts: host.clock.time,
+    area,
+    fps: Number(pf.fps.toFixed(1)),
+    frameMs: Number(pf.frameMs.toFixed(2)),
+    drawCalls: pf.drawCalls,
+    activeMeshes: pf.activeMeshes,
+    totalVertices: pf.totalVertices,
+    mergedMeshes: merge.meshesAfter,
+    sourceMeshes: merge.meshesBefore,
+  });
+  perfAreasSeen.add(area);
+}
 
 function frameLoop(now: number) {
   const wallDt = Math.min(0.05, (now - lastT) / 1000);

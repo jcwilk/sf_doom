@@ -107,11 +107,13 @@ export function updateGame(
   checkFareGate(rt);
 
   if (!stunned && state.mapId === '16th-plaza') {
-    state.angle = normalizeAngle(state.angle + input.turn * TURN_SPEED * scaledDt);
+    // Positive turn = look right (matches mouse: angle -= movementX).
+    state.angle = normalizeAngle(state.angle - input.turn * TURN_SPEED * scaledDt);
     const fx = Math.cos(state.angle);
     const fz = Math.sin(state.angle);
-    const rx = -fz;
-    const rz = fx;
+    // Camera-right in world XZ (Babylon LH Y-up aim at px+cos, pz+sin).
+    const rx = fz;
+    const rz = -fx;
     const spd = MOVE_SPEED * scaledDt;
     const nx = state.px + fx * input.moveF * spd + rx * input.moveS * spd;
     const nz = state.pz + fz * input.moveF * spd + rz * input.moveS * spd;

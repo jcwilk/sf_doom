@@ -70,6 +70,43 @@ export type SimEvent =
       z: number;
       layer: string;
     })
+  | (SimEventBase & {
+      type: 'move_axis_ok';
+      axis: 'forward' | 'back' | 'strafe_right' | 'strafe_left';
+      dx: number;
+      dz: number;
+      yaw: number;
+    })
+  | (SimEventBase & {
+      type: 'move_axis_fail';
+      axis: 'forward' | 'back' | 'strafe_right' | 'strafe_left';
+      dx: number;
+      dz: number;
+      yaw: number;
+      reason: string;
+    })
+  | (SimEventBase & {
+      type: 'turn_axis_ok';
+      direction: 'right' | 'left';
+      deltaYaw: number;
+    })
+  | (SimEventBase & {
+      type: 'turn_axis_fail';
+      direction: 'right' | 'left';
+      deltaYaw: number;
+      reason: string;
+    })
+  | (SimEventBase & {
+      type: 'perf_area';
+      area: AreaName;
+      fps: number;
+      frameMs: number;
+      drawCalls: number;
+      activeMeshes: number;
+      totalVertices: number;
+      mergedMeshes: number;
+      sourceMeshes: number;
+    })
   | (SimEventBase & { type: 'warning'; code: string; message: string })
   | (SimEventBase & { type: 'error'; code: string; message: string });
 

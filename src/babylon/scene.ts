@@ -30,6 +30,14 @@ import { isLevelMeshVisible, isLevelPropVisible } from '../level/visibility.ts';
 import { getActiveLevel, isTestboxLevel } from '../../levels/registry.ts';
 import { sampleFloorY } from '../level/query.ts';
 
+export interface FramePerf {
+  fps: number;
+  frameMs: number;
+  drawCalls: number;
+  activeMeshes: number;
+  totalVertices: number;
+}
+
 export interface GameScene {
   engine: Engine;
   scene: Scene;
@@ -38,7 +46,9 @@ export interface GameScene {
   zombieMeshes: Mesh[];
   zombieFrames: Texture[];
   clipperMesh: Mesh | null;
+  meshMergeStats: import('../level/mergeStaticMeshes.ts').MeshMergeStats;
   syncFromState: (state: GameState) => void;
+  readFramePerf: () => FramePerf;
   pushPlayer: (px: number, pz: number, nx: number, nz: number) => { x: number; z: number };
   applyPlayPal: (rgb: Uint8Array) => void;
 }
@@ -115,6 +125,7 @@ export function createGameScene(canvas: HTMLCanvasElement): GameScene {
     preserveDrawingBuffer: true,
     stencil: false,
     antialias: false,
+    adaptToDeviceRatio: false,
   });
   engine.setHardwareScalingLevel(1);
 
@@ -165,6 +176,30 @@ export function createGameScene(canvas: HTMLCanvasElement): GameScene {
   }
 
   let lastSkyPeriod = '';
+  let lastViewerSig = '';
+  let lastTodGlobal = -1;
+
+  function readFramePerf(): FramePerf {
+    const activeList = scene.getActiveMeshes();
+    let totalVertices = 0;
+    for (let i = 0; i < activeList.length; i++) {
+      totalVertices += activeList.data[i]!.getTotalVertices();
+    }
+    const activeMeshes = activeList.length;
+    const perfCounter = (engine as unknown as { _drawCalls?: { lastSecAverage: number } })._drawCalls;
+    const fps = engine.getFps();
+    const drawCalls = perfCounter?.lastSecAverage
+      ? Math.round(perfCounter.lastSecAverage / Math.max(fps, 1))
+      : activeMeshes;
+    const frameMs = engine.getDeltaTime() || (fps > 0 ? 1000 / fps : 0);
+    return {
+      fps,
+      frameMs,
+      drawCalls,
+      activeMeshes,
+      totalVertices,
+    };
+  }
 
   function syncFromState(state: GameState) {
     const tod = todLighting(state.timeOfDay);
@@ -192,17 +227,34 @@ export function createGameScene(canvas: HTMLCanvasElement): GameScene {
     aimHorizontal(px, py, pz, state.angle);
 
     const playerSector = inCar ? 'train' : sectorAt(px, pz);
+    const viewerSig = `${state.layer}:${inCar ? 1 : 0}:${Math.floor(px * 2)}:${Math.floor(pz * 2)}`;
+    const lightingStale = Math.abs(tod.global - lastTodGlobal) > 0.002;
+  const visibilityStale = viewerSig !== lastViewerSig;
 
     // Layer-scoped visibility (with seamless portal overlap) + smooth AABB-distance lighting.
     for (const mesh of world.litMeshes) {
       const meta = mesh.metadata as Partial<LevelMeshMeta> | undefined;
-      const visible = isMeshVisible(meta, state, inCar);
-      mesh.isVisible = visible;
-      if (!visible || !mesh.material) continue;
+      if (visibilityStale) {
+        mesh.isVisible = isMeshVisible(meta, state, inCar);
+      }
+      if (!mesh.isVisible || !mesh.material) continue;
+      if (!lightingStale && !visibilityStale) continue;
+      const mat = mesh.material as StandardMaterial;
       const sector = meta?.sector ?? playerSector;
       const dist = meshDistanceXZ(mesh, px, pz);
-      applySectorLightDist(dist, mesh.material as StandardMaterial, sector, tod.global, meta?.sectorLight ?? 1);
+      const band = distanceLightBand(dist);
+      const underground =
+        sector === 'concourse' || sector === 'platform' || sector === 'tunnel' || sector === 'train';
+      const envMul = underground ? 0.98 : tod.global;
+      const level = SECTOR_BRIGHTNESS[sector] * (meta?.sectorLight ?? 1) * band * envMul;
+      const brightKey = Math.round(level * 128);
+      const metaAny = mat.metadata as { brightKey?: number } | undefined;
+      if (metaAny?.brightKey === brightKey) continue;
+      mat.metadata = { ...(mat.metadata ?? {}), brightKey: brightKey };
+      applySectorLightDist(dist, mat, sector, tod.global, meta?.sectorLight ?? 1);
     }
+    if (visibilityStale) lastViewerSig = viewerSig;
+    if (lightingStale) lastTodGlobal = tod.global;
 
     const [zw, zh] = SPRITE_SIZES.zombie_a;
     while (zombieMeshes.length < state.zombies.length) {
@@ -255,7 +307,9 @@ export function createGameScene(canvas: HTMLCanvasElement): GameScene {
     zombieMeshes,
     zombieFrames,
     clipperMesh,
+    meshMergeStats: world.meshMergeStats,
     syncFromState,
+    readFramePerf,
     pushPlayer,
     applyPlayPal,
   };

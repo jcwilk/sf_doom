@@ -7,6 +7,7 @@ import { Color3 } from '@babylonjs/core/Maths/math';
 import type { Scene } from '@babylonjs/core/scene';
 import { activeLevelId, getLevelById, setActiveLevelId, type LevelId } from '../../levels/registry.ts';
 import { buildLevelMeshes } from '../level/buildMeshes.ts';
+import { mergeStaticLevelMeshes } from '../level/mergeStaticMeshes.ts';
 import { sampleFloorY } from '../level/query.ts';
 import { registerMission16SectorColliders } from '../level/registerColliders.ts';
 import type { LevelLayer } from '../level/layers.ts';
@@ -152,6 +153,7 @@ export interface WorldRefs {
   doorPanels: Mesh[];
   litMeshes: Mesh[];
   propBillboards: PropBillboard[];
+  meshMergeStats: import('../level/mergeStaticMeshes.ts').MeshMergeStats;
 }
 
 function resolveLevelId(): LevelId {
@@ -168,7 +170,8 @@ export function buildMission16World(scene: Scene): WorldRefs {
   setActiveLevelId(levelId);
   const level = getLevelById(levelId);
   registerMission16SectorColliders();
-  const { litMeshes } = buildLevelMeshes(scene, level);
+  const built = buildLevelMeshes(scene, level);
+  const { litMeshes, stats: meshMergeStats } = mergeStaticLevelMeshes(built.litMeshes);
   const { skyDome, skyTextures } = buildSky(scene);
   const propBillboards: PropBillboard[] = [];
   const litExtra: Mesh[] = [];
@@ -215,5 +218,6 @@ export function buildMission16World(scene: Scene): WorldRefs {
     doorPanels: [],
     litMeshes,
     propBillboards,
+    meshMergeStats,
   };
 }
