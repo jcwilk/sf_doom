@@ -1,18 +1,22 @@
 /**
- * Mission @ 16th St — top-down layout + collision (headless + browser).
- * Mission St runs north (+z) / south (−z); 16th St crosses at z ≈ PLAZA_Z.
+ * 16th St & Mission — layout from docs/refs/LAYOUT_SPEC.md (axis-aligned v1).
+ * Origin: intersection center. +X east, +Z north. Street Y=0, mezzanine −8 m, platform −13.5 m.
+ * Mission St runs along Z; 4.4° off north omitted in this slice (see AGENTS.md).
  */
 import type { Aabb } from './collision.ts';
 import { clearColliders, addCollider } from './collision.ts';
 import type { SurfaceId } from './materials.ts';
 
-export const MISSION_Z_MAX = 21;
-export const MISSION_Z_MIN = -21;
-export const ROAD_HALF_W = 4;
-export const SIDEWALK_W = 3.2;
-export const CURB_H = 0.14;
-export const PLAZA_Z = 3;
-export const SIXTEENTH_Z = 2;
+export const LAYOUT_NOTE =
+  'Axis-aligned Mission (Z) / 16th (X); real bearings ~4.4° deferred. See docs/refs/LAYOUT_SPEC.md.';
+
+export const ROAD_HALF = 8;
+export const SIDEWALK_W = 4;
+export const CURB_H = 0.15;
+export const MEZZ_Y = -8;
+export const PLATFORM_Y = -13.5;
+export const PLATFORM_Z_MIN = -12;
+export const PLATFORM_Z_MAX = 48;
 
 export interface FareGateVolume {
   minX: number;
@@ -21,124 +25,195 @@ export interface FareGateVolume {
   maxZ: number;
 }
 
+/** Spec ticket-gate node ≈ (−0.5, −10.7). */
 export const MISSION16_FARE_GATE: FareGateVolume = {
-  minX: -2.8,
-  maxX: 2.8,
-  minZ: -9.2,
-  maxZ: -7.4,
+  minX: -4,
+  maxX: 4,
+  minZ: -12.5,
+  maxZ: -8.5,
 };
 
-export interface BuildingLot {
+export const NE_PLAZA = { minX: 7.5, maxX: 39, minZ: 7.5, maxZ: 37 };
+export const SW_PLAZA = { minX: -43.5, maxX: -7.5, minZ: -41.5, maxZ: -7.5 };
+
+/** NE open pit (descend west). */
+export const NE_PIT = { minX: 21, maxX: 34, minZ: 18, maxZ: 27 };
+/** SW open pit (descend northeast). */
+export const SW_PIT = { minX: -35, maxX: -18, minZ: -38, maxZ: -22 };
+
+export interface FacadeSlot {
   id: string;
-  side: 'west' | 'east';
-  /** Center Z along Mission St frontage */
-  z: number;
+  /** Center along block run */
+  along: number;
+  /** Which street arm */
+  arm: 'mission_w' | 'mission_e' | '16th_n' | '16th_s';
   width: number;
-  depth: number;
-  stories: number;
+  height: number;
   facade: SurfaceId;
-  storefront?: boolean;
-  bayWindow?: boolean;
-  awning?: SurfaceId;
+  mirror?: boolean;
 }
 
-/** Continuous Mission St façades (west = −x, east = +x). */
-export const BUILDING_LOTS: BuildingLot[] = [
-  { id: 'w1', side: 'west', z: 17, width: 8, depth: 9, stories: 3, facade: 'facade_stucco_salmon', storefront: true, awning: 'awning_red' },
-  { id: 'w2', side: 'west', z: 12, width: 7, depth: 8, stories: 2, facade: 'facade_stucco_cream', bayWindow: true },
-  { id: 'w3', side: 'west', z: 7, width: 9, depth: 9, stories: 4, facade: 'facade_stucco_blue', storefront: true, awning: 'awning_green' },
-  { id: 'w4', side: 'west', z: -2, width: 10, depth: 10, stories: 3, facade: 'facade_stucco_mint', storefront: true, bayWindow: true },
-  { id: 'wMural', side: 'west', z: 6, width: 7, depth: 1.2, stories: 2, facade: 'facade_stucco_gray' },
-  { id: 'e1', side: 'east', z: 16, width: 9, depth: 9, stories: 3, facade: 'facade_stucco_gray', storefront: true },
-  { id: 'e2', side: 'east', z: 10, width: 7, depth: 8, stories: 2, facade: 'facade_stucco_cream', bayWindow: true },
-  { id: 'e3', side: 'east', z: 5, width: 8, depth: 9, stories: 3, facade: 'facade_stucco_blue', storefront: true, awning: 'awning_red' },
-  { id: 'e4', side: 'east', z: -1, width: 10, depth: 10, stories: 4, facade: 'facade_stucco_salmon', storefront: true },
+const FACADE_IDS: SurfaceId[] = [
+  'facade_mission_a',
+  'facade_mission_b',
+  'facade_mission_c',
+  'facade_mission_d',
 ];
 
-export interface StreetFeature {
-  kind: 'tree' | 'bench' | 'bart_sign' | 'mural_plane';
-  x: number;
-  z: number;
+function facadeWall(arm: FacadeSlot['arm'], along: number, width: number, height: number, i: number): FacadeSlot {
+  return {
+    id: `${arm}_${along}`,
+    arm,
+    along,
+    width,
+    height,
+    facade: FACADE_IDS[i % 4]!,
+    mirror: i % 2 === 1,
+  };
 }
 
-export const PLAZA_FEATURES: StreetFeature[] = [
-  { kind: 'tree', x: 4, z: 10 },
-  { kind: 'tree', x: -4, z: 8 },
-  { kind: 'bench', x: 3, z: 5 },
-  { kind: 'bench', x: -3, z: 6 },
-  { kind: 'bart_sign', x: -2, z: -1.5 },
+/** Continuous street walls — repeat/mirror the four Mission facades. */
+export const FACADE_WALLS: FacadeSlot[] = [
+  ...[14, 32, 52, 72, 95].map((z, i) => facadeWall('mission_w', z, 16 + (i % 2) * 2, 11 + (i % 3) * 3, i)),
+  ...[-32, -12, 8, 28, 48, 68].map((z, i) => facadeWall('mission_e', z, 17 + (i % 2) * 3, 10 + (i % 2) * 4, i + 1)),
+  ...[18, 36].map((x, i) => facadeWall('16th_n', x, 14, 10, i + 2)),
+  ...[-28, -8, 12, 32].map((x, i) => facadeWall('16th_s', x, 15, 9 + (i % 2) * 2, i)),
 ];
 
-/** Agent / capture framing (world XZ, yaw radians). */
-export interface CaptureView {
+export type SpriteKind =
+  | 'zombie_a'
+  | 'zombie_b'
+  | 'zombie_c'
+  | 'pedestrian_a'
+  | 'pedestrian_b'
+  | 'pedestrian_c'
+  | 'palm_tree'
+  | 'street_tree'
+  | 'bus_shelter'
+  | 'trash_can'
+  | 'newspaper_box'
+  | 'streetlight_blue'
+  | 'clipper_card';
+
+export interface SpritePlacement {
+  id: string;
+  kind: SpriteKind;
   x: number;
   z: number;
-  yaw: number;
-  label: string;
-  mapId?: '16th-plaza' | 'bart-car';
+  scale?: number;
+  sector: 'street' | 'plaza';
 }
 
-export const CAPTURE_VIEWS: Record<string, CaptureView> = {
-  street: { x: -5.5, z: 13, yaw: -Math.PI / 2 + 0.08, label: 'Mission St south along asphalt' },
-  plaza: { x: -1.2, z: 3.8, yaw: -0.55, label: 'BART plaza + sign' },
-  stairs: { x: -5.5, z: -0.8, yaw: -0.35, label: 'Stairwell railing down' },
-  concourse: { x: 0, z: -9.8, yaw: Math.PI / 2, label: 'Fare gate row' },
-  platform: { x: 0, z: -16.8, yaw: Math.PI / 2 + 0.1, label: 'Platform + yellow car' },
-  train: { x: 0, z: -3.5, yaw: Math.PI / 2, label: 'Car aisle + windows', mapId: 'bart-car' },
+export const SPRITE_PLACEMENTS: SpritePlacement[] = [
+  { id: 'palm_ne1', kind: 'palm_tree', x: 28, z: 22, sector: 'plaza' },
+  { id: 'palm_ne2', kind: 'palm_tree', x: 18, z: 32, sector: 'plaza' },
+  { id: 'palm_sw1', kind: 'palm_tree', x: -28, z: -18, sector: 'plaza' },
+  { id: 'tree_ne', kind: 'street_tree', x: 12, z: 10, sector: 'plaza' },
+  { id: 'tree_sw', kind: 'street_tree', x: -15, z: -12, sector: 'plaza' },
+  { id: 'shelter_ne_m', kind: 'bus_shelter', x: 7, z: 26, sector: 'plaza' },
+  { id: 'shelter_ne_16', kind: 'bus_shelter', x: 25, z: 9, sector: 'plaza' },
+  { id: 'shelter_sw_m', kind: 'bus_shelter', x: -9, z: -24, sector: 'plaza' },
+  { id: 'shelter_sw_16', kind: 'bus_shelter', x: -24, z: -6, sector: 'plaza' },
+  { id: 'light1', kind: 'streetlight_blue', x: 14, z: 14, sector: 'plaza' },
+  { id: 'light2', kind: 'streetlight_blue', x: -12, z: -20, sector: 'plaza' },
+  { id: 'light3', kind: 'streetlight_blue', x: 0, z: 22, sector: 'street' },
+  { id: 'trash_sw', kind: 'trash_can', x: -20, z: -10, sector: 'plaza' },
+  { id: 'news_sw', kind: 'newspaper_box', x: -11, z: -14, sector: 'plaza' },
+  { id: 'ped1', kind: 'pedestrian_a', x: -10, z: 16, sector: 'street' },
+  { id: 'ped2', kind: 'pedestrian_b', x: 11, z: -3, sector: 'street' },
+  { id: 'ped3', kind: 'pedestrian_c', x: -6, z: -5, sector: 'street' },
+  { id: 'clipper_prop', kind: 'clipper_card', x: 8, z: 11, sector: 'plaza' },
+];
+
+export const CAPTURE_VIEWS: Record<
+  string,
+  { x: number; z: number; yaw: number; label: string; mapId?: '16th-plaza' | 'bart-car' }
+> = {
+  street: { x: -11, z: 22, yaw: -Math.PI / 2 + 0.1, label: 'Mission St southbound' },
+  plaza: { x: 22, z: 22, yaw: Math.PI * 0.85, label: 'NE plaza + entrance pit' },
+  stairs: { x: -26, z: -30, yaw: -0.45, label: 'SW BART entrance' },
+  concourse: { x: 0, z: -11, yaw: Math.PI / 2, label: 'Fare gate bank' },
+  platform: { x: 0, z: 2, yaw: Math.PI / 2, label: 'Island platform' },
+  train: { x: 0, z: -2, yaw: Math.PI / 2, label: 'Train interior', mapId: 'bart-car' },
 };
-
-const WEST_ROW_X = -(ROAD_HALF_W + SIDEWALK_W + 4);
-const EAST_ROW_X = ROAD_HALF_W + SIDEWALK_W + 4;
 
 function buildingColliders(): Aabb[] {
   const out: Aabb[] = [];
-  for (const b of BUILDING_LOTS) {
-    if (b.id === 'wMural') continue;
-    const inset = 1.8;
-    const d = Math.max(2, b.depth - inset);
-    const cx =
-      b.side === 'west'
-        ? WEST_ROW_X - inset - d / 2
-        : EAST_ROW_X + inset + d / 2;
-    out.push({
-      minX: cx - d / 2,
-      maxX: cx + d / 2,
-      minZ: b.z - b.width / 2 + 0.35,
-      maxZ: b.z + b.width / 2 - 0.35,
-    });
+  const depth = 1.1;
+  for (const f of FACADE_WALLS) {
+    let minX = 0;
+    let maxX = 0;
+    let minZ = 0;
+    let maxZ = 0;
+    if (f.arm === 'mission_w') {
+      minX = facadeMissionWestX() - depth;
+      maxX = facadeMissionWestX() - 0.15;
+      minZ = f.along - f.width / 2 + 0.4;
+      maxZ = f.along + f.width / 2 - 0.4;
+    } else if (f.arm === 'mission_e') {
+      minX = facadeMissionEastX() + 0.15;
+      maxX = facadeMissionEastX() + depth;
+      minZ = f.along - f.width / 2 + 0.4;
+      maxZ = f.along + f.width / 2 - 0.4;
+    } else if (f.arm === '16th_n') {
+      minZ = facade16thNorthZ() + 0.15;
+      maxZ = facade16thNorthZ() + depth;
+      minX = f.along - f.width / 2 + 0.4;
+      maxX = f.along + f.width / 2 - 0.4;
+    } else {
+      minZ = facade16thSouthZ() - depth;
+      maxZ = facade16thSouthZ() - 0.15;
+      minX = f.along - f.width / 2 + 0.4;
+      maxX = f.along + f.width / 2 - 0.4;
+    }
+    out.push({ minX, maxX, minZ, maxZ });
   }
   return out;
 }
 
 const WORLD_BOUNDS: Aabb[] = [
-  { minX: -26, maxX: 26, minZ: MISSION_Z_MAX, maxZ: MISSION_Z_MAX + 2 },
-  { minX: -26, maxX: 26, minZ: MISSION_Z_MIN - 2, maxZ: MISSION_Z_MIN },
-  { minX: -26, maxX: -24, minZ: MISSION_Z_MIN, maxZ: MISSION_Z_MAX },
-  { minX: 24, maxX: 26, minZ: MISSION_Z_MIN, maxZ: MISSION_Z_MAX },
+  { minX: -48, maxX: 48, minZ: 80, maxZ: 82 },
+  { minX: -48, maxX: 48, minZ: -82, maxZ: -80 },
+  { minX: -48, maxX: -46, minZ: -80, maxZ: 80 },
+  { minX: 46, maxX: 48, minZ: -80, maxZ: 80 },
 ];
 
-const STATION_SHELL: Aabb[] = [
-  { minX: -11, maxX: -9, minZ: -22, maxZ: -5 },
-  { minX: 9, maxX: 11, minZ: -22, maxZ: -5 },
-  { minX: -11, maxX: 11, minZ: -23, maxZ: -21 },
-];
+const STATION_SHELL: Aabb[] = [{ minX: -6, maxX: 6, minZ: PLATFORM_Z_MAX, maxZ: PLATFORM_Z_MAX + 2 }];
 
-export const MISSION16_COLLIDERS: readonly Aabb[] = [
-  ...WORLD_BOUNDS,
-  ...buildingColliders(),
-  ...STATION_SHELL,
-];
+export const MISSION16_COLLIDERS: readonly Aabb[] = [...WORLD_BOUNDS, ...buildingColliders(), ...STATION_SHELL];
 
-export function sidewalkWestX() {
-  return -(ROAD_HALF_W + SIDEWALK_W / 2);
+export function sidewalkMissionWestX() {
+  return -(ROAD_HALF + SIDEWALK_W / 2);
 }
 
-export function sidewalkEastX() {
-  return ROAD_HALF_W + SIDEWALK_W / 2;
+export function sidewalkMissionEastX() {
+  return ROAD_HALF + SIDEWALK_W / 2;
 }
 
-export function buildingRowX(side: 'west' | 'east') {
-  return side === 'west' ? WEST_ROW_X : EAST_ROW_X;
+export function facadeMissionWestX() {
+  return -(ROAD_HALF + SIDEWALK_W + 3);
+}
+
+export function facadeMissionEastX() {
+  return ROAD_HALF + SIDEWALK_W + 3;
+}
+
+export function facade16thNorthZ() {
+  return ROAD_HALF + SIDEWALK_W + 3;
+}
+
+export function facade16thSouthZ() {
+  return -(ROAD_HALF + SIDEWALK_W + 3);
+}
+
+/** @deprecated */ export function sidewalkWestX() {
+  return sidewalkMissionWestX();
+}
+/** @deprecated */ export function sidewalkEastX() {
+  return sidewalkMissionEastX();
+}
+/** @deprecated */ export function buildingRowX(side: 'west' | 'east') {
+  return side === 'west' ? facadeMissionWestX() : facadeMissionEastX();
 }
 
 let collidersRegistered = false;
@@ -152,3 +227,6 @@ export function registerMission16Colliders() {
 export function ensureMission16Colliders() {
   if (!collidersRegistered) registerMission16Colliders();
 }
+
+/** Mural plane on Mission west, south of intersection. */
+export const MURAL_CENTER = { x: facadeMissionWestX() - 0.4, z: -6, w: 8, h: 4.5 };

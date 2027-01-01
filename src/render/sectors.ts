@@ -1,4 +1,6 @@
 /** Sector-like area brightness (0–1); combined with distance bands and time of day. */
+import { PLATFORM_Z_MIN } from '../world/level16.ts';
+
 export type SectorId =
   | 'street'
   | 'plaza'
@@ -19,16 +21,19 @@ export const SECTOR_BRIGHTNESS: Record<SectorId, number> = {
 };
 
 export function sectorAt(px: number, pz: number): SectorId {
-  if (pz <= -16) return 'platform';
-  if (pz <= -4 && Math.abs(px) < 13) {
-    if (pz > -14) return 'stairs';
-    return 'concourse';
+  if (Math.abs(px) < 5 && pz >= PLATFORM_Z_MIN - 1 && pz < 52) return 'platform';
+  if (Math.abs(px) < 18 && pz < PLATFORM_Z_MIN && pz > -22) return 'concourse';
+  if (pz < -8 && pz > -42 && px < 40) return 'stairs';
+  if (
+    (px > 6 && pz > 6 && pz < 40) ||
+    (px < -6 && pz < -6 && pz > -44) ||
+    (Math.abs(px) < 14 && Math.abs(pz) < 12)
+  ) {
+    return 'plaza';
   }
-  if (Math.abs(px) < 14 && pz > -2 && pz < 14) return 'plaza';
   return 'street';
 }
 
-/** Doom-style discrete distance falloff (XZ). */
 export function distanceLightBand(dist: number): number {
   if (dist < 5) return 1;
   if (dist < 11) return 0.82;
@@ -57,7 +62,6 @@ export function todLighting(t: number): TodLighting {
 }
 
 export function stairStepHeight(pz: number): number {
-  const raw = Math.max(0, (-pz - 4) / 1);
-  const step = Math.min(10, Math.floor(raw));
-  return -step * 0.95;
+  const t = Math.min(1, Math.max(0, (-pz - 10) / 26));
+  return -t * 8;
 }

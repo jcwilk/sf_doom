@@ -10,7 +10,6 @@ import { emit } from './events.ts';
 import { eventContext } from '../events/context.ts';
 import * as rng from './rng.ts';
 import type { GameRuntime } from './runtime.ts';
-import { stairStepHeight } from '../render/sectors.ts';
 import { createInitialState, resetZombies, zoneFootY, type GameState } from './state.ts';
 import { MISSION16_FARE_GATE } from '../world/level16.ts';
 import { periodIndex, todPeriod } from './tod.ts';
@@ -145,10 +144,13 @@ function checkFareGate(rt: GameRuntime) {
 }
 
 function sampleGroundY(state: GameState): number {
-  if (state.pz < -4 && state.pz > -14 && Math.abs(state.px) < 9) {
-    return stairStepHeight(state.pz);
+  const { px, pz } = state;
+  if (Math.abs(px) < 5 && pz >= -13 && pz <= 50) return -13.5;
+  if (Math.abs(px) < 18 && pz < -12 && pz > -22) return -8;
+  if (px < -6 && pz < -10 && pz > -40) {
+    const t = Math.min(1, Math.max(0, (-pz - 10) / 26));
+    return -t * 8;
   }
-  if (state.pz <= -14) return -9.35;
   return 0;
 }
 
@@ -210,7 +212,7 @@ function tryInteract(rt: GameRuntime) {
         return;
       }
     }
-    if (state.pz < -16 && Math.abs(state.px) < 3) {
+    if (state.pz < -6 && state.pz > -14 && Math.abs(state.px) < 3) {
       boardTrain(rt);
       return;
     }
@@ -219,7 +221,7 @@ function tryInteract(rt: GameRuntime) {
 
 function boardTrain(rt: GameRuntime) {
   const state = rt.state;
-  teleport(state, 'bart-car', 0, 0, Math.PI);
+  teleport(state, 'bart-car', 0, -2, Math.PI / 2);
   state.trainRiding = true;
   state.trainDoorsClosed = false;
   state.trainProgress = 0;

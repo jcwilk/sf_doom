@@ -89,12 +89,12 @@ export class SimHost {
   ) {
     if (typeof target === 'string') {
       const spots: Record<AreaName, { x: number; z: number; yaw: number }> = {
-        street_mission: { x: -5.5, z: 11, yaw: -Math.PI / 2 },
-        plaza_16th: { x: -2, z: 8, yaw: -Math.PI / 2 },
-        stairs_16th: { x: -7.5, z: -8, yaw: -Math.PI / 2 },
-        concourse_16th: { x: 0, z: -12, yaw: -Math.PI / 2 },
-        platform_16th: { x: 0, z: -17, yaw: Math.PI / 2 },
-        train_car: { x: 0, z: -3.5, yaw: Math.PI / 2 },
+        street_mission: { x: -11, z: 22, yaw: -Math.PI / 2 },
+        plaza_16th: { x: 18, z: 20, yaw: Math.PI * 0.75 },
+        stairs_16th: { x: -24, z: -28, yaw: -0.4 },
+        concourse_16th: { x: 0, z: -11, yaw: Math.PI / 2 },
+        platform_16th: { x: 0, z: -9, yaw: Math.PI / 2 },
+        train_car: { x: 0, z: -2, yaw: Math.PI / 2 },
         nav_volume: { x: 0, z: 0, yaw: 0 },
       };
       const s = spots[target];
@@ -252,9 +252,9 @@ export class SimHost {
   private detectStairs(after: PlayerSnap) {
     if (after.mapId !== '16th-plaza') return;
     const step =
-      after.pz < -4 && after.pz > -14 && Math.abs(after.px) < 9
-        ? Math.floor((-after.pz - 4) / 1)
-        : after.pz <= -14
+      after.pz < -10 && after.pz > -40 && after.px < -6
+        ? Math.floor((-after.pz - 10) / 2.5)
+        : after.pz <= -12 && Math.abs(after.px) < 8
           ? 10
           : 0;
     if (step !== this.lastStairStep && step > 0) {

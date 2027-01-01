@@ -3,6 +3,14 @@ import type { GameState } from '../game/state.ts';
 
 export const PHONE_W = 72;
 export const PHONE_H = 88;
+
+const hudBase = import.meta.env.BASE_URL ?? '/sf_doom/';
+let phoneHandImg: HTMLImageElement | null = null;
+
+export function loadHudSprites() {
+  phoneHandImg = new Image();
+  phoneHandImg.src = `${hudBase}assets/sf/phone_hand.png`;
+}
 export const MESSAGE_BAR_X = 8;
 export const MESSAGE_BAR_Y = VIEW_H + 6;
 export const MESSAGE_BAR_W = VIEW_W - PHONE_W - 20;
@@ -38,20 +46,17 @@ export function layoutMessageLines(
 }
 
 function drawPhone(ctx: CanvasRenderingContext2D, raised: boolean) {
-  const x = VIEW_W - PHONE_W - 6;
-  const y = VIEW_H + STATUS_H - PHONE_H - 4;
-  ctx.fillStyle = raised ? '#3a4858' : '#2a3038';
-  ctx.fillRect(x, y, PHONE_W - 8, PHONE_H);
-  ctx.fillStyle = '#182028';
-  ctx.fillRect(x + 6, y + 8, PHONE_W - 20, PHONE_H - 22);
-  ctx.fillStyle = '#506878';
-  ctx.fillRect(x + 10, y + 12, PHONE_W - 28, PHONE_H - 30);
-  if (raised) {
-    ctx.fillStyle = '#90b0c0';
-    ctx.fillRect(x + 14, y + 16, PHONE_W - 36, 20);
+  const r = activePhoneRect(raised);
+  if (phoneHandImg?.complete && phoneHandImg.naturalWidth > 0) {
+    ctx.drawImage(phoneHandImg, r.x, r.y, r.w, r.h);
+    if (raised) {
+      ctx.fillStyle = 'rgba(144,176,192,0.35)';
+      ctx.fillRect(r.x + 8, r.y + 10, r.w - 16, 18);
+    }
+    return;
   }
-  ctx.strokeStyle = '#8a9098';
-  ctx.strokeRect(x, y, PHONE_W - 8, PHONE_H);
+  ctx.fillStyle = raised ? '#3a4858' : '#2a3038';
+  ctx.fillRect(r.x, r.y, r.w, r.h);
 }
 
 function drawStatusBar(ctx: CanvasRenderingContext2D, state: GameState) {

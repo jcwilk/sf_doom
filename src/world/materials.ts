@@ -4,7 +4,6 @@ import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { Scene } from '@babylonjs/core/scene';
 import type { SectorId } from '../render/sectors.ts';
 import table from '../../assets/materials.json';
-import { makePixelTexture } from '../textures/procedural.ts';
 
 export type SurfaceId = keyof typeof table;
 
@@ -12,20 +11,36 @@ type SurfaceDef = {
   file: string;
   tint: [number, number, number];
   procedural?: string;
-  /** Solid plaster/paint — no Freedoom grain (swap art via `file` later). */
   flat?: boolean;
+  tileable?: boolean;
+  alpha?: boolean;
 };
 
 const base = import.meta.env.BASE_URL ?? '/sf_doom/';
 const texCache = new Map<string, Texture>();
 const matCache = new Map<string, StandardMaterial>();
 
-function loadTex(scene: Scene, file: string, name: string): Texture {
-  const path = `${base}assets/${file}`;
+function loadTex(
+  scene: Scene,
+  file: string,
+  name: string,
+  opts: { tileable?: boolean; alpha?: boolean },
+): Texture {
+  const path = `${base}assets/sf/${file}`;
   const hit = texCache.get(path);
   if (hit) return hit;
   const tex = new Texture(path, scene, false, true, Texture.NEAREST_SAMPLINGMODE);
   tex.name = name;
+  if (opts.tileable) {
+    tex.wrapU = Texture.WRAP_ADDRESSMODE;
+    tex.wrapV = Texture.WRAP_ADDRESSMODE;
+    tex.uScale = 2;
+    tex.vScale = 2;
+  } else {
+    tex.wrapU = Texture.CLAMP_ADDRESSMODE;
+    tex.wrapV = Texture.CLAMP_ADDRESSMODE;
+  }
+  tex.hasAlpha = !!opts.alpha;
   texCache.set(path, tex);
   return tex;
 }
@@ -35,8 +50,9 @@ export function surfaceMaterial(
   surface: SurfaceId,
   sector: SectorId,
   name?: string,
+  uvScale?: { u: number; v: number },
 ): StandardMaterial {
-  const key = `${surface}:${sector}`;
+  const key = `${surface}:${sector}:${uvScale?.u ?? 0}:${uvScale?.v ?? 0}`;
   const cached = matCache.get(key);
   if (cached) return cached;
 
@@ -48,22 +64,27 @@ export function surfaceMaterial(
   mat.diffuseColor = Color3.Black();
   const [r, g, b] = def.tint;
   mat.emissiveColor = new Color3(r, g, b);
+  mat.metadata = { sector, surface, baseTint: def.tint };
 
   if (def.flat) {
-    mat.metadata = { sector, surface, baseTint: def.tint };
     matCache.set(key, mat);
     return mat;
   }
 
-  let tex: Texture;
-  if (def.procedural === 'mural') {
-    tex = makePixelTexture(scene, `${matName}Tex`, 'mural');
-  } else {
-    tex = loadTex(scene, def.file, matName);
+  const tex = loadTex(scene, def.file, matName, {
+    tileable: def.tileable,
+    alpha: def.alpha,
+  });
+  if (uvScale) {
+    tex.uScale = uvScale.u;
+    tex.vScale = uvScale.v;
   }
   mat.emissiveTexture = tex;
   mat.diffuseTexture = tex;
-  mat.metadata = { sector, surface, baseTint: def.tint };
+  if (def.alpha) {
+    mat.useAlphaFromDiffuseTexture = true;
+    mat.backFaceCulling = false;
+  }
   matCache.set(key, mat);
   return mat;
 }

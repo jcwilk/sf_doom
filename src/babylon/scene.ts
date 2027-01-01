@@ -8,7 +8,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { buildMission16World } from '../world/buildMission16.ts';
 import { pushCircle } from '../world/collision.ts';
-import { makeClipperTexture } from '../textures/procedural.ts';
+import { spriteTexture } from '../textures/sprites.ts';
 import { makeZombieFrames } from '../textures/sprites.ts';
 import { attachPalettePostProcess } from '../render/palettePostProcess.ts';
 import type { GameState } from '../game/state.ts';
@@ -72,7 +72,7 @@ export function createGameScene(canvas: HTMLCanvasElement): GameScene {
 
   const world = buildMission16World(scene);
 
-  const camera = new UniversalCamera('playerCam', new Vector3(-5.5, EYE, 11), scene);
+  const camera = new UniversalCamera('playerCam', new Vector3(-11, EYE, 22), scene);
   camera.minZ = 0.05;
   camera.fov = 1.05;
   camera.checkCollisions = false;
@@ -89,8 +89,8 @@ export function createGameScene(canvas: HTMLCanvasElement): GameScene {
   const zombieFrames = makeZombieFrames(scene);
   const zombieMeshes: Mesh[] = [];
 
-  const clipperTex = makeClipperTexture(scene);
-  const clipperMesh = MeshBuilder.CreatePlane('clipper', { width: 0.35, height: 0.25 }, scene);
+  const clipperTex = spriteTexture(scene, 'clipper_card', 'clipperTex');
+  const clipperMesh = MeshBuilder.CreatePlane('clipper', { width: 0.45, height: 0.32 }, scene);
   clipperMesh.billboardMode = Mesh.BILLBOARDMODE_Y;
   const clipMat = new StandardMaterial('clipMat', scene);
   clipMat.disableLighting = true;
@@ -120,7 +120,7 @@ export function createGameScene(canvas: HTMLCanvasElement): GameScene {
 
     const px = state.mapId === 'bart-car' ? state.px : state.px;
     const pz = state.mapId === 'bart-car' ? state.pz : state.pz;
-    const py = state.mapId === 'bart-car' ? -7.7 : state.py;
+    const py = state.mapId === 'bart-car' ? -11.85 : state.py;
 
     aimHorizontal(px, py, pz, state.angle);
 
@@ -162,7 +162,9 @@ export function createGameScene(canvas: HTMLCanvasElement): GameScene {
 
     world.propBillboards.forEach((p) => {
       p.mesh.isVisible = state.mapId === '16th-plaza';
-      applySectorLight(px, pz, p.mesh.material as StandardMaterial, p.sector, p.x, p.z, tod.global);
+      const m = p.mesh.material as StandardMaterial;
+      m.metadata = { ...(m.metadata ?? {}), baseTint: [1, 1, 1] };
+      applySectorLight(px, pz, m, p.sector, p.x, p.z, tod.global);
     });
 
     const clipper = state.collectibles.find((c) => c.id === 'clipper');

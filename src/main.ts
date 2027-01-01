@@ -1,7 +1,7 @@
 import { VIEW_W, VIEW_H, MOUSE_SENS } from './config.ts';
 import { applyFrameSize } from './layout/frameLayout.ts';
 import { createGameScene } from './babylon/scene.ts';
-import { drawHud, setupHudCanvas } from './hud/drawHud.ts';
+import { drawHud, loadHudSprites, setupHudCanvas } from './hud/drawHud.ts';
 import { installSfDoomHarness } from './debug/sfdoomHarness.ts';
 import { buildPalette256, loadPlayPalIntoPalette } from './render/palette.ts';
 import { SimHost } from './sim/host.ts';
@@ -28,6 +28,7 @@ const hint = document.getElementById('click-lock-hint') as HTMLDivElement;
 gameCanvas.width = VIEW_W;
 gameCanvas.height = VIEW_H;
 setupHudCanvas(hudCanvas);
+loadHudSprites();
 
 const gs = createGameScene(gameCanvas);
 const hctx = hudCanvas.getContext('2d', { alpha: false })!;

@@ -53,8 +53,8 @@ export function createInitialState(seed: number, fastTime: boolean): GameState {
   rng.setSeed(seed);
   return {
     mapId: '16th-plaza',
-    px: -5.5,
-    pz: 11,
+    px: -11,
+    pz: 22,
     angle: -Math.PI / 2,
     py: PLAYER_HEIGHT,
     stunUntil: 0,
@@ -64,8 +64,8 @@ export function createInitialState(seed: number, fastTime: boolean): GameState {
     collect: { tickets: 0, photos: [] },
     zombies: spawnZombies(),
     collectibles: [
-      { id: 'clipper', kind: 'ticket', x: 3.5, z: 2.5, taken: false },
-      { id: 'mural', kind: 'photo', x: -15, z: 6, taken: false },
+      { id: 'clipper', kind: 'ticket', x: 8, z: 11, taken: false },
+      { id: 'mural', kind: 'photo', x: -9, z: -6, taken: false },
     ],
     trainProgress: 0,
     trainArrived: false,
@@ -82,9 +82,9 @@ export function createInitialState(seed: number, fastTime: boolean): GameState {
 
 function spawnZombies(): Zombie[] {
   const spots = [
-    { id: 'z1', x: 5.5, z: 5 },
-    { id: 'z2', x: 12, z: 4 },
-    { id: 'z3', x: 9, z: 8 },
+    { id: 'z1', x: 22, z: 18 },
+    { id: 'z2', x: 16, z: 28 },
+    { id: 'z3', x: 30, z: 14 },
   ];
   return spots.map((s) => ({
     ...s,
@@ -102,6 +102,6 @@ export function resetZombies(state: GameState) {
 }
 
 export function zoneFootY(mapId: MapZone): number {
-  if (mapId === 'bart-car') return -9.35;
+  if (mapId === 'bart-car') return -13.5;
   return 0;
 }

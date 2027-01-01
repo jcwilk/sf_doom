@@ -8,24 +8,23 @@ export interface Waypoint {
 }
 
 export const WAYPOINTS: Waypoint[] = [
-  { id: 'spawn', x: -5.5, z: 11, area: 'street_mission' },
-  { id: 'plaza_center', x: 2, z: 4, area: 'plaza_16th' },
-  { id: 'clipper', x: 3.5, z: 2.5, area: 'plaza_16th' },
-  { id: 'mural', x: -13, z: 8, area: 'plaza_16th' },
-  { id: 'kiosk_w', x: -7.5, z: -3, area: 'plaza_16th' },
-  { id: 'stairs_top', x: -7.5, z: -6, area: 'stairs_16th' },
-  { id: 'stairs_mid', x: 0, z: -10, area: 'stairs_16th' },
-  { id: 'concourse', x: 0, z: -12, area: 'concourse_16th' },
-  { id: 'platform', x: 0, z: -17, area: 'platform_16th' },
-  { id: 'train_entry', x: 0, z: -17, area: 'platform_16th' },
+  { id: 'spawn', x: -11, z: 22, area: 'street_mission' },
+  { id: 'plaza_center', x: 10, z: 12, area: 'plaza_16th' },
+  { id: 'clipper', x: 8, z: 11, area: 'plaza_16th' },
+  { id: 'mural', x: -9, z: -6, area: 'street_mission' },
+  { id: 'kiosk_w', x: -24, z: -26, area: 'plaza_16th' },
+  { id: 'stairs_top', x: -22, z: -28, area: 'stairs_16th' },
+  { id: 'stairs_mid', x: 0, z: -14, area: 'concourse_16th' },
+  { id: 'concourse', x: 0, z: -11, area: 'concourse_16th' },
+  { id: 'platform', x: 0, z: -9, area: 'platform_16th' },
+  { id: 'train_entry', x: 0, z: -9, area: 'platform_16th' },
 ];
 
-/** Undirected edges along walkable spine. */
 export const WAYPOINT_EDGES: [string, string][] = [
   ['spawn', 'plaza_center'],
   ['plaza_center', 'clipper'],
-  ['plaza_center', 'mural'],
-  ['plaza_center', 'kiosk_w'],
+  ['clipper', 'mural'],
+  ['mural', 'kiosk_w'],
   ['kiosk_w', 'stairs_top'],
   ['stairs_top', 'stairs_mid'],
   ['stairs_mid', 'concourse'],
