@@ -35,12 +35,20 @@ export const pitVisibility: ScenarioDef = {
     { cmd: 'teleport', x: -40, z: -28.5, yaw: 0, layer: 'street' },
     { cmd: 'tick', n: 3 },
 
-    // Mezzanine approach toward the top of the platform stairs (including z < -6.5) + walk to stair top
+    // SW entrance stair descent bottom looking into framed mezzanine arrival hall
+    { cmd: 'teleport', x: -18.5, z: -28.5, yaw: 0, layer: 'street' },
+    { cmd: 'tick', n: 3 },
+
+    // Mezzanine approach toward the top of the platform stairs (including z < -6.5), stair top, mid-stair & walk down
     { cmd: 'teleport', x: 0, z: -12.0, yaw: Math.PI / 2, layer: 'mezz' },
     { cmd: 'tick', n: 3 },
     { cmd: 'teleport', x: 0, z: -9.0, yaw: Math.PI / 2, layer: 'mezz' },
     { cmd: 'tick', n: 3 },
     { cmd: 'teleport', x: 0, z: -7.0, yaw: Math.PI / 2, layer: 'mezz' },
+    { cmd: 'tick', n: 3 },
+    { cmd: 'teleport', x: 0, z: -3.0, yaw: Math.PI / 2, layer: 'mezz' },
+    { cmd: 'tick', n: 3 },
+    { cmd: 'teleport', x: 0, z: 1.5, yaw: Math.PI / 2, layer: 'mezz' },
     { cmd: 'tick', n: 3 },
     { cmd: 'teleport', x: 0, z: -6.6, yaw: Math.PI / 2, layer: 'mezz' },
     { cmd: 'tick', n: 3 },
