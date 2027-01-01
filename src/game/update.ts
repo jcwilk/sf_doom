@@ -2,6 +2,7 @@ import {
   INTERACT_DIST,
   MOVE_SPEED,
   PLAYER_RADIUS,
+  RUN_SPEED_MULT,
   TURN_SPEED,
   ZOMBIE_RADIUS,
 } from '../config.ts';
@@ -114,12 +115,25 @@ export function updateGame(
     // Camera-right in world XZ (Babylon LH Y-up aim at px+cos, pz+sin).
     const rx = fz;
     const rz = -fx;
-    const spd = MOVE_SPEED * scaledDt;
+    const runMult = input.run ? RUN_SPEED_MULT : 1;
+    const spd = MOVE_SPEED * scaledDt * runMult;
     const nx = state.px + fx * input.moveF * spd + rx * input.moveS * spd;
     const nz = state.pz + fz * input.moveF * spd + rz * input.moveS * spd;
-    const slid = pushXZ(state.px, state.pz, nx, nz);
-    state.px = slid.x;
-    state.pz = slid.z;
+    const stepDist = Math.hypot(nx - state.px, nz - state.pz);
+    const maxSubstep = MOVE_SPEED * scaledDt * 0.55;
+    const substeps = Math.max(1, Math.ceil(stepDist / maxSubstep));
+    let px = state.px;
+    let pz = state.pz;
+    for (let i = 1; i <= substeps; i++) {
+      const t = i / substeps;
+      const tx = state.px + (nx - state.px) * t;
+      const tz = state.pz + (nz - state.pz) * t;
+      const slid = pushXZ(px, pz, tx, tz);
+      px = slid.x;
+      pz = slid.z;
+    }
+    state.px = px;
+    state.pz = pz;
     const portal = findPortalTransition(getActiveLevel(), state.layer, state.px, state.pz);
     if (portal) {
       state.layer = portal.toLayer;

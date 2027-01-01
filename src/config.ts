@@ -5,6 +5,8 @@ export const STATUS_H = 48;
 export const FRAME_H = VIEW_H + STATUS_H;
 
 export const MOVE_SPEED = 4.2;
+/** Walk speed multiplier while Shift is held (run). */
+export const RUN_SPEED_MULT = 1.8;
 export const TURN_SPEED = 2.4;
 export const MOUSE_SENS = 0.0028;
 export const PLAYER_HEIGHT = 1.65;

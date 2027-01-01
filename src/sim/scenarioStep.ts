@@ -19,17 +19,26 @@ export function executeScenarioStep(
     case 'input': {
       const snap = host.getState();
       const probe = { px: snap.px, pz: snap.pz, angle: snap.yaw };
-      const inp = { moveF: step.moveF ?? 0, moveS: step.moveS ?? 0, turn: step.turn ?? 0 };
+      const inp = {
+        moveF: step.moveF ?? 0,
+        moveS: step.moveS ?? 0,
+        turn: step.turn ?? 0,
+        run: step.run ?? false,
+      };
       for (let i = 0; i < step.ticks; i++) {
         host.setInput(inp);
         host.tickOnce();
         onTick?.();
         ticksRun.n++;
       }
-      host.setInput({ moveF: 0, moveS: 0, turn: 0 });
+      host.setInput({ moveF: 0, moveS: 0, turn: 0, run: false });
       host.assertInputAxes(inp, probe);
       break;
     }
+    case 'assertRunSpeed':
+      host.assertRunSpeed(step.ticks);
+      ticksRun.n = host.getState().tick;
+      break;
     case 'walkTo': {
       host.walkTo(step.waypoint);
       const limit = step.maxTicks ?? maxTicks - ticksRun.n;

@@ -95,6 +95,12 @@
             "stair_clearance",
             "culled_in_view",
             "visibility_ok",
+            "move_axis_ok",
+            "move_axis_fail",
+            "turn_axis_ok",
+            "turn_axis_fail",
+            "run_speed_ok",
+            "run_speed_fail",
             "warning",
             "error"
           ]

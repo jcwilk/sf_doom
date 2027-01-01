@@ -99,7 +99,12 @@ async function runBrowserStep(page: import('@playwright/test').Page, step: Scena
       break;
     case 'input':
       await page.evaluate((s) => {
-        window.__sfdoom.setInput({ moveF: s.moveF, moveS: s.moveS, turn: s.turn });
+        window.__sfdoom.setInput({
+          moveF: s.moveF,
+          moveS: s.moveS,
+          turn: s.turn,
+          run: s.run ?? false,
+        });
         for (let i = 0; i < s.ticks; i++) window.__sfdoom.tick(1);
       }, step);
       break;
