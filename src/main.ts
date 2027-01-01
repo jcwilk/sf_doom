@@ -1,4 +1,5 @@
-import { VIEW_W, VIEW_H } from './engine/constants.ts';
+import { VIEW_W, VIEW_H, FRAME_H } from './engine/constants.ts';
+import { applyFrameSize } from './layout/frameLayout.ts';
 import { buildTextures } from './engine/textures.ts';
 import { SectorRenderer, buildPhoneTexture } from './engine/renderer.ts';
 import type { SpriteDraw } from './engine/renderer.ts';
@@ -47,17 +48,11 @@ let pointerLocked = false;
 let lastT = performance.now();
 
 function resize() {
-  const maxW = window.innerWidth;
-  const maxH = window.innerHeight;
-  const aspect = VIEW_W / (VIEW_H + 48);
-  let w = maxW;
-  let h = w / aspect;
-  if (h > maxH) {
-    h = maxH;
-    w = h * aspect;
-  }
-  frame.style.width = `${Math.floor(w)}px`;
-  frame.style.height = `${Math.floor(h)}px`;
+  applyFrameSize(frame, hudCanvas, window.innerWidth, window.innerHeight);
+}
+
+export function dismissStartOverlay() {
+  hint.classList.add('hidden');
 }
 
 window.addEventListener('resize', resize);
@@ -155,24 +150,28 @@ function paintFrame() {
   ];
   const phoneTex = textures[phoneTexIndex];
 
-  renderer.renderFrame({
-    px: state.px,
-    py: state.py,
-    angle: state.angle,
-    walls: map.walls,
-    sectors: map.sectors,
-    textures,
-    sprites: buildSprites(),
-    sky,
-    floorTint,
-    phoneRaised: state.phoneRaised,
-    phoneTex,
-    trainWindowStripe: state.mapId === 'bart-car' ? state.trainProgress * 40 : undefined,
-  });
-
-  hctx.clearRect(0, 0, hudCanvas.width, hudCanvas.height);
-  hctx.drawImage(gameCanvas, 0, 0);
-  drawHud(hctx, state);
+  if (!state.transitMapOpen) {
+    renderer.renderFrame({
+      px: state.px,
+      py: state.py,
+      angle: state.angle,
+      walls: map.walls,
+      sectors: map.sectors,
+      textures,
+      sprites: buildSprites(),
+      sky,
+      floorTint,
+      phoneRaised: state.phoneRaised,
+      phoneTex,
+      trainWindowStripe: state.mapId === 'bart-car' ? state.trainProgress * 40 : undefined,
+    });
+    hctx.clearRect(0, 0, VIEW_W, FRAME_H);
+    hctx.drawImage(gameCanvas, 0, 0);
+    drawHud(hctx, state);
+  } else {
+    hctx.clearRect(0, 0, VIEW_W, FRAME_H);
+    drawHud(hctx, state);
+  }
 }
 
 function frameLoop(now: number) {
@@ -203,6 +202,10 @@ declare global {
   }
 }
 
-window.__sfdoom = installSfDoomHarness(rt, paintFrame);
+window.__sfdoom = installSfDoomHarness(rt, paintFrame, {
+  hudCanvas,
+  frame,
+  dismissStart: dismissStartOverlay,
+});
 
 export {};

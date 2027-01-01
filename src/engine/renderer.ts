@@ -217,18 +217,26 @@ function drawTrainWindows(data: Uint8ClampedArray, offset: number, sky: SkyColor
 }
 
 function drawHandPhone(data: Uint8ClampedArray, phone: TexAtlas) {
-  const baseX = Math.floor(VIEW_W * 0.72);
-  const baseY = Math.floor(VIEW_H * 0.58);
-  const pw = 90;
-  const ph = 120;
+  const baseX = Math.floor(VIEW_W * 0.68);
+  const baseY = Math.floor(VIEW_H * 0.56);
+  const pw = 96;
+  const ph = 128;
   for (let y = 0; y < ph; y++) {
     for (let x = 0; x < pw; x++) {
-      const u = x / pw;
-      const v = y / ph;
-      const [r, g, b] = sampleTex(phone, u, v);
       const xx = baseX + x;
       const yy = baseY + y;
       if (xx >= VIEW_W || yy >= VIEW_H) continue;
+      const palm =
+        x > 8 && x < 42 && y > ph - 55 && y < ph - 8 && (x + y) % 5 !== 0;
+      const thumb = x > 42 && x < 62 && y > ph - 42 && y < ph - 12;
+      if (palm || thumb) {
+        setPx(data, xx, yy, 210, 170, 135, 255);
+        continue;
+      }
+      const u = (x - 22) / 56;
+      const v = (y - 18) / 98;
+      if (u < 0 || u > 1 || v < 0 || v > 1) continue;
+      const [r, g, b] = sampleTex(phone, u, v);
       setPx(data, xx, yy, r, g, b, 255);
     }
   }

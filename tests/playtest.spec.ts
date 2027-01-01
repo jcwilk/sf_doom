@@ -42,6 +42,9 @@ for (const { scenario, viewport } of allRuns()) {
     await withViewport(browser, viewport.id, async (page) => {
       const run = await runScenario(page, scenario, viewport.id);
       results.push(run);
+      if (run.layoutErrors?.length) {
+        expect(run.layoutErrors, run.layoutErrors.join('; ')).toEqual([]);
+      }
       if (run.error) {
         expect(run.error, run.error).toBeUndefined();
       }

@@ -18,6 +18,9 @@ export const missionCorridor: ScenarioDef = {
   ],
   steps: [
     { type: 'reset', seed: 42 },
+    { type: 'dismissStart' },
+    { type: 'assertLayout' },
+    { type: 'screenshot', name: '00-post-start' },
     { type: 'screenshot', name: '01-load-16th' },
     { type: 'setInput', input: { moveF: 1, turn: -0.35 } },
     { type: 'tick', dt: 0.05, times: 55 },
@@ -51,6 +54,7 @@ export const missionCorridor: ScenarioDef = {
     { type: 'tick', dt: 0.05, times: 15 },
     { type: 'waitForEvent', event: 'hazard.hit:zombie', timeoutMs: 5000 },
     { type: 'screenshot', name: '08-zombie-bump' },
+    { type: 'assertMapOpaque' },
     { type: 'action', name: 'toggleMap' },
     { type: 'waitForEvent', event: 'map.opened', timeoutMs: 2000 },
     { type: 'screenshot', name: '09-transit-map' },

@@ -1,17 +1,20 @@
-import { VIEW_W, VIEW_H } from '../engine/constants.ts';
+import { VIEW_W, VIEW_H, STATUS_H, FRAME_H } from '../engine/constants.ts';
 import type { GameState } from '../game/gameState.ts';
 import { currentMap, skyForTime } from '../game/gameState.ts';
 
-const STATUS_H = 48;
+export { STATUS_H };
 
 export function setupHudCanvas(canvas: HTMLCanvasElement) {
   canvas.width = VIEW_W;
-  canvas.height = VIEW_H + STATUS_H;
-  canvas.style.width = '100%';
-  canvas.style.height = '100%';
+  canvas.height = FRAME_H;
 }
 
 export function drawHud(ctx: CanvasRenderingContext2D, state: GameState) {
+  if (state.transitMapOpen) {
+    drawTransitMap(ctx, state);
+    return;
+  }
+
   const w = VIEW_W;
   ctx.fillStyle = '#1a1a1a';
   ctx.fillRect(0, VIEW_H, w, STATUS_H);
@@ -26,7 +29,11 @@ export function drawHud(ctx: CanvasRenderingContext2D, state: GameState) {
   ctx.fillStyle = '#ccc';
   ctx.font = '12px "Courier New", monospace';
   ctx.fillText(map.name, 90, VIEW_H + 18);
-  ctx.fillText(`Photos:${state.collect.photos.length}  Tickets:${state.collect.tickets}  Signs:${state.collect.signs.length}`, 90, VIEW_H + 34);
+  ctx.fillText(
+    `Photos:${state.collect.photos.length}  Tickets:${state.collect.tickets}  Signs:${state.collect.signs.length}`,
+    90,
+    VIEW_H + 34,
+  );
 
   const tod = formatTod(state.timeOfDay);
   ctx.fillText(`Time:${tod}`, 400, VIEW_H + 18);
@@ -37,10 +44,6 @@ export function drawHud(ctx: CanvasRenderingContext2D, state: GameState) {
     ctx.fillRect(8, VIEW_H - 36, w - 16, 28);
     ctx.fillStyle = '#ff6';
     ctx.fillText(state.message.slice(0, 70), 14, VIEW_H - 16);
-  }
-
-  if (state.transitMapOpen) {
-    drawTransitMap(ctx, state);
   }
 }
 
@@ -54,30 +57,46 @@ function formatTod(t: number): string {
 }
 
 function drawTransitMap(ctx: CanvasRenderingContext2D, state: GameState) {
-  ctx.fillStyle = 'rgba(0,0,0,0.92)';
-  ctx.fillRect(0, 0, VIEW_W, VIEW_H + STATUS_H);
-  ctx.strokeStyle = '#666';
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(0, 0, VIEW_W, FRAME_H);
+
+  ctx.strokeStyle = '#888';
   ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.moveTo(120, 200);
-  ctx.lineTo(520, 200);
+  ctx.moveTo(60, 210);
+  ctx.lineTo(VIEW_W - 60, 210);
   ctx.stroke();
-  ctx.font = 'bold 16px "Courier New", monospace';
-  ctx.fillStyle = state.mapId === '16th-plaza' ? '#6f6' : '#888';
-  ctx.fillText('16TH ST', 80, 210);
-  ctx.fillStyle = state.mapId === '24th-plaza' || state.mapId === 'bart-car' ? '#6f6' : '#888';
-  ctx.fillText('24TH ST', 480, 210);
-  const future = ['CIVIC CTR', 'POWELL', 'CASTRO'];
-  future.forEach((name, i) => {
-    ctx.fillStyle = '#444';
-    ctx.fillText(name, 200 + i * 100, 280);
-  });
+
+  ctx.font = 'bold 15px "Courier New", monospace';
+  ctx.fillStyle = state.mapId === '16th-plaza' ? '#6f6' : '#aaa';
+  ctx.fillText('16TH', 50, 220);
+  ctx.fillStyle = state.mapId === '24th-plaza' || state.mapId === 'bart-car' ? '#6f6' : '#aaa';
+  ctx.fillText('24TH', VIEW_W - 90, 220);
+
+  ctx.font = '11px "Courier New", monospace';
+  const future = [
+    { name: 'CIVIC', x: 170 },
+    { name: 'POWELL', x: 290 },
+    { name: 'CASTRO', x: 410 },
+  ];
+  for (const f of future) {
+    ctx.fillStyle = '#555';
+    ctx.fillText(f.name, f.x, 268);
+  }
+
   ctx.fillStyle = '#fff';
-  ctx.fillText('BART Mission Line — Transit Map (M to close)', 140, 80);
+  ctx.font = 'bold 13px "Courier New", monospace';
+  const title = 'BART Mission Line';
+  ctx.fillText(title, (VIEW_W - ctx.measureText(title).width) / 2, 72);
+  ctx.fillStyle = '#999';
+  ctx.font = '11px "Courier New", monospace';
+  const sub = '(M to close)';
+  ctx.fillText(sub, (VIEW_W - ctx.measureText(sub).width) / 2, 92);
+
   const sky = skyForTime(state.timeOfDay);
   ctx.fillStyle = `rgb(${sky.top[0]},${sky.top[1]},${sky.top[2]})`;
-  ctx.fillRect(40, 320, 60, 40);
-  ctx.fillStyle = '#ccc';
-  ctx.font = '12px monospace';
-  ctx.fillText('Time of day shifts while you play', 120, 345);
+  ctx.fillRect(48, FRAME_H - 72, 48, 36);
+  ctx.fillStyle = '#bbb';
+  ctx.font = '10px monospace';
+  ctx.fillText('Time shifts as you play', 108, FRAME_H - 48);
 }

@@ -34,15 +34,23 @@ function formatMarkdown(s: PlaytestSummary): string {
     const miss = r.missingEvents.length ? r.missingEvents.join(', ') : '—';
     lines.push(`| ${r.viewportId} | ${r.scenarioId} | ${r.pass ? 'PASS' : 'FAIL'} | ${miss} |`);
   }
-  lines.push('', '## Screenshots', '');
+  lines.push('', '## Layout / run errors', '');
+  let anyDetail = false;
   for (const r of s.runs) {
-    for (const sh of r.screenshots) {
-      lines.push(`- **${r.viewportId}/${r.scenarioId}** \`${sh.name}\`: ${sh.path}`);
+    if (r.layoutErrors?.length) {
+      anyDetail = true;
+      lines.push(`- ${r.viewportId}/${r.scenarioId} layout: ${r.layoutErrors.join('; ')}`);
+    }
+    if (r.error) {
+      anyDetail = true;
+      lines.push(`- ${r.viewportId}/${r.scenarioId}: ${r.error}`);
     }
   }
-  lines.push('', '## Errors', '');
+  if (!anyDetail) lines.push('—');
+  lines.push('', '## Key screenshots (post-start)', '');
   for (const r of s.runs) {
-    if (r.error) lines.push(`- ${r.viewportId}/${r.scenarioId}: ${r.error}`);
+    const key = r.screenshots.find((s) => s.name.includes('post-start') || s.name === 'post-start');
+    if (key) lines.push(`- ${r.viewportId}: ${key.path}`);
   }
   return lines.join('\n');
 }

@@ -2,11 +2,15 @@ import type { ScenarioDef } from '../harness/types.ts';
 
 export const layoutSanity: ScenarioDef = {
   id: 'layout-sanity',
-  title: 'Boot and layout check (no gameplay assertions)',
-  viewports: ['mobile-412', 'mobile-360'],
+  title: 'Post-start layout + opaque transit map at every viewport',
+  viewports: ['desktop', 'mobile-412', 'mobile-360'],
   expectEvents: ['mission.started'],
   steps: [
     { type: 'reset', seed: 1 },
-    { type: 'screenshot', name: 'layout-boot' },
+    { type: 'dismissStart' },
+    { type: 'assertLayout' },
+    { type: 'screenshot', name: 'post-start' },
+    { type: 'assertMapOpaque' },
+    { type: 'screenshot', name: 'transit-map' },
   ],
 };

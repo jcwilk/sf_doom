@@ -1,5 +1,7 @@
 export const VIEW_W = 640;
 export const VIEW_H = 400;
+export const STATUS_H = 48;
+export const FRAME_H = VIEW_H + STATUS_H;
 export const FOV = Math.PI / 2.4;
 export const EYE_Z = 1.6;
 export const MOVE_SPEED = 3.2;

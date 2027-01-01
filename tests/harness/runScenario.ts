@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import type { GameEventName, ScenarioDef, ScenarioRunResult } from './types.ts';
 import { playtestArtifactRoot } from './paths.ts';
+import { assertTransitMapOpaque, assertViewportLayout } from './layoutAssert.ts';
 
 export const ARTIFACT_ROOT = playtestArtifactRoot();
 
@@ -32,6 +33,7 @@ export async function runScenario(
 
   let error: string | undefined;
   let eventsSeen: GameEventName[] = [];
+  const layoutErrors: string[] = [];
 
   try {
     await page.goto(`/?seed=42&fasttime=1`);
@@ -90,6 +92,23 @@ export async function runScenario(
           if (!ok) throw new Error(`Timed out waiting for ${step.event}`);
           break;
         }
+        case 'dismissStart':
+          await page.evaluate(() => {
+            window.__sfdoom.dismissStart();
+            window.__sfdoom.tick(1 / 30);
+          });
+          await page.waitForTimeout(80);
+          break;
+        case 'assertLayout': {
+          const layout = await assertViewportLayout(page);
+          if (!layout.ok) layoutErrors.push(...layout.errors);
+          break;
+        }
+        case 'assertMapOpaque': {
+          const map = await assertTransitMapOpaque(page);
+          if (!map.ok) layoutErrors.push(...map.errors);
+          break;
+        }
         default:
           break;
       }
@@ -107,10 +126,11 @@ export async function runScenario(
   return {
     scenarioId: scenario.id,
     viewportId,
-    pass: !error && missingEvents.length === 0,
+    pass: !error && missingEvents.length === 0 && layoutErrors.length === 0,
     missingEvents,
     eventsSeen,
     screenshots: shots,
+    layoutErrors: layoutErrors.length ? layoutErrors : undefined,
     error,
   };
 }

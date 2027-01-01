@@ -29,7 +29,10 @@ export type ScenarioStep =
   | { type: 'setTrainRideSeconds'; sec: number }
   | { type: 'setTimeOfDay'; t: number }
   | { type: 'screenshot'; name: string }
-  | { type: 'waitForEvent'; event: GameEventName; timeoutMs?: number };
+  | { type: 'waitForEvent'; event: GameEventName; timeoutMs?: number }
+  | { type: 'dismissStart' }
+  | { type: 'assertLayout' }
+  | { type: 'assertMapOpaque' };
 
 export interface ScenarioDef {
   id: string;
@@ -53,6 +56,7 @@ export interface ScenarioRunResult {
   missingEvents: GameEventName[];
   eventsSeen: GameEventName[];
   screenshots: { name: string; path: string }[];
+  layoutErrors?: string[];
   error?: string;
 }
 

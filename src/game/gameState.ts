@@ -22,6 +22,7 @@ export interface Zombie {
   vx: number;
   vy: number;
   wanderT: number;
+  bumpCooldown: number;
 }
 
 export interface CollectState {
@@ -74,6 +75,7 @@ export function createInitialState(seed: number, fastTime: boolean): GameState {
         vx: 0,
         vy: 0,
         wanderT: rng.random() * 4,
+        bumpCooldown: 0,
       })),
     things: map.things.filter((t) => t.kind !== 'zombie'),
     trainProgress: 0,
@@ -179,6 +181,7 @@ function updateZombies(rt: GameRuntime, dt: number, nowS: number) {
   const state = rt.state;
   const map = currentMap(state);
   for (const z of state.zombies) {
+    z.bumpCooldown = Math.max(0, z.bumpCooldown - dt);
     z.wanderT -= dt;
     if (z.wanderT <= 0) {
       const a = rng.random() * Math.PI * 2;
@@ -194,11 +197,17 @@ function updateZombies(rt: GameRuntime, dt: number, nowS: number) {
     z.x = pushed.x;
     z.y = pushed.y;
     const d = dist2(state.px, state.py, z.x, z.y);
-    if (d < (PLAYER_RADIUS + ZOMBIE_RADIUS) ** 2 && rt.zombieBumpCooldown <= 0) {
+    if (
+      d < (PLAYER_RADIUS + ZOMBIE_RADIUS) ** 2 &&
+      z.bumpCooldown <= 0 &&
+      rt.zombieBumpCooldown <= 0
+    ) {
       state.stunUntil = nowS + 1.2;
-      rt.zombieBumpCooldown = 1.5;
-      state.px -= Math.cos(state.angle) * 0.8;
-      state.py -= Math.sin(state.angle) * 0.8;
+      z.bumpCooldown = 2.5;
+      rt.zombieBumpCooldown = 2.5;
+      const push = 1.1;
+      state.px -= Math.cos(state.angle) * push;
+      state.py -= Math.sin(state.angle) * push;
       emit('hazard.hit:zombie');
       if (state.collect.tickets > 0) {
         state.collect.tickets--;
@@ -331,6 +340,7 @@ function map16Zombies(): Zombie[] {
       vx: 0,
       vy: 0,
       wanderT: 2,
+      bumpCooldown: 0,
     }));
 }
 
