@@ -150,7 +150,7 @@ export function installSfDoomHarness(
         mapId: s.mapId,
         area: s.area,
         px: s.px,
-        py: s.pz,
+        py: s.py,
         pz: s.pz,
         angle: s.yaw,
         missionDone: s.mission.done,

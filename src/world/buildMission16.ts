@@ -5,7 +5,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import { makePixelTexture, makePropTextures, type TexKind } from '../textures/procedural.ts';
-import { addCollider } from './collision.ts';
+import { registerMission16Colliders } from './level16.ts';
 import { makeDoomMaterial } from '../render/doomMaterial.ts';
 import type { SectorId } from '../render/sectors.ts';
 
@@ -34,7 +34,7 @@ function box(
   z: number,
   texKind: TexKind,
   sector: SectorId,
-  collider = true,
+  _collider = true,
 ) {
   const m = MeshBuilder.CreateBox(name, { width: w, height: h, depth: d }, scene);
   m.position.set(x, y + h / 2, z);
@@ -42,14 +42,6 @@ function box(
   m.material = makeDoomMaterial(scene, `${name}Mat`, tex, sector);
   tag(m, sector);
   litMeshes.push(m);
-  if (collider) {
-    addCollider({
-      minX: x - w / 2,
-      maxX: x + w / 2,
-      minZ: z - d / 2,
-      maxZ: z + d / 2,
-    });
-  }
   return m;
 }
 
@@ -85,6 +77,7 @@ export interface WorldRefs {
 }
 
 export function buildMission16World(scene: Scene): WorldRefs {
+  registerMission16Colliders();
   const litMeshes: Mesh[] = [];
   const propBillboards: PropBillboard[] = [];
 
@@ -112,10 +105,16 @@ export function buildMission16World(scene: Scene): WorldRefs {
   const mural = box(scene, litMeshes, 'muralWall', 7, 4.5, 0.5, -15, 2.25, 6, 'mural', 'plaza', false);
   mural.position.set(-15.2, 2.25, 6);
   box(scene, litMeshes, 'bldS3', 11, 10, 11, 16, 0, 14, 'stucco', 'street');
+  box(scene, litMeshes, 'bldSfill', 6, 9, 8, 8, 0, 12, 'brick', 'street', false);
   box(scene, litMeshes, 'fireEsc', 1.2, 9, 0.3, 18, 4.5, 12, 'metal', 'street', false);
+  for (let z = 8; z <= 18; z += 4) {
+    box(scene, litMeshes, `wFace${z}`, 0.6, 9, 3.5, -17.5, 0, z, 'brick', 'street', false);
+    box(scene, litMeshes, `eFace${z}`, 0.6, 8, 3.5, 17.5, 0, z - 1, 'stucco', 'street', false);
+  }
+  box(scene, litMeshes, 'northWall', 52, 12, 1.2, 0, 0, -19.5, 'brick', 'street', false);
 
-  box(scene, litMeshes, 'kioskW', 5, 3.2, 5, -7.5, 0, -3, 'metal', 'plaza');
-  box(scene, litMeshes, 'kioskE', 5, 3.2, 5, 7.5, 0, -3, 'metal', 'plaza');
+  box(scene, litMeshes, 'kioskW', 5, 3.2, 5, -7.5, 0, -3, 'metal', 'plaza', false);
+  box(scene, litMeshes, 'kioskE', 5, 3.2, 5, 7.5, 0, -3, 'metal', 'plaza', false);
   for (let s = 0; s < 10; s++) {
     const y = -0.3 - s * 0.95;
     const z = -5 - s;
@@ -165,7 +164,6 @@ export function buildMission16World(scene: Scene): WorldRefs {
     wall.material = makeDoomMaterial(scene, `carSideMat${side}`, wallTex, 'train');
     tag(wall, 'train');
     litMeshes.push(wall);
-    wall.isVisible = false;
   }
   floorIn.isVisible = false;
   ceilIn.isVisible = false;
@@ -186,11 +184,6 @@ export function buildMission16World(scene: Scene): WorldRefs {
     box(scene, litMeshes, `pole${lx}`, 0.25, 6, 0.25, lx, 0, 6.5, 'metal', 'street', false);
     box(scene, litMeshes, `lamp${lx}`, 1.2, 0.2, 0.4, lx, 5.8, 6.5, 'metal', 'street', false);
   }
-
-  addCollider({ minX: -26, maxX: 26, minZ: 22, maxZ: 24 });
-  addCollider({ minX: -26, maxX: 26, minZ: -24, maxZ: -22 });
-  addCollider({ minX: -26, maxX: -24, minZ: -22, maxZ: 22 });
-  addCollider({ minX: 24, maxX: 26, minZ: -22, maxZ: 22 });
 
   const tunnelLights: Mesh[] = [];
   for (let i = 0; i < 8; i++) {

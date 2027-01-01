@@ -3,13 +3,13 @@ import { applyFrameSize } from './layout/frameLayout.ts';
 import { createGameScene } from './babylon/scene.ts';
 import { drawHud, setupHudCanvas } from './hud/drawHud.ts';
 import { installSfDoomHarness } from './debug/sfdoomHarness.ts';
-import { buildPalette256, quantizeWebGLFrame } from './render/palette.ts';
+import { buildPalette256, loadPlayPalIntoPalette, quantizeWebGLFrame } from './render/palette.ts';
 import { SimHost } from './sim/host.ts';
 import { SIM_DT } from './sim/constants.ts';
 import { drawDebugOverlays, parseDebugFlags } from './debug/overlays.ts';
 import type { AreaName } from './events/catalog.ts';
 
-const gamePalette = buildPalette256();
+let gamePalette = buildPalette256();
 let quantizedView: HTMLCanvasElement | null = null;
 
 const params = new URLSearchParams(location.search);
@@ -175,6 +175,9 @@ function frameLoop(now: number) {
   requestAnimationFrame(frameLoop);
 }
 
+void loadPlayPalIntoPalette().then(() => {
+  gamePalette = buildPalette256();
+});
 requestAnimationFrame(frameLoop);
 
 declare global {

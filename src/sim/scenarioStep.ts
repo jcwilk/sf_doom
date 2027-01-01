@@ -30,6 +30,9 @@ export function executeScenarioStep(
         ticksRun.n++;
         if (!host.isWalkingActive()) break;
       }
+      if (host.isWalkingActive()) {
+        return `walkTo timeout: ${step.waypoint}`;
+      }
       break;
     }
     case 'action':

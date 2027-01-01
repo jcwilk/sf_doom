@@ -10,7 +10,7 @@
     "scenario": "tsx tools/scenario-runner.ts",
     "scenario:schema": "tsx tools/scenario-runner.ts --write-schema",
     "capture": "npm run build && tsx tools/capture.ts",
-    "playtest": "npm run build && npm run scenario -- all --headless && playwright test",
+    "playtest": "npm run build && npm run scenario -- all --headless && npm run scenario -- mission16_journey --render && playwright test",
     "playtest:headed": "playwright test --headed"
   },
   "devDependencies": {

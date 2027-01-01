@@ -31,6 +31,7 @@ export const mission16Journey: ScenarioDef = {
     'photo_taken',
     'mission_updated',
     'stairs_step',
+    'fare_gate_passed',
     'boarded_train',
     'doors_closed',
     'ride_started',

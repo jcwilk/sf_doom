@@ -1,6 +1,7 @@
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { Scene } from '@babylonjs/core/scene';
+import { assetTexture, type AssetTex } from './assets.ts';
 
 export type TexKind =
   | 'asphalt'
@@ -45,7 +46,19 @@ function pick(p: string[], i: number, j: number, n = 4) {
   return p[((i * 7 + j * 13) >>> 0) % n];
 }
 
+const ASSET_KIND: Partial<Record<TexKind, AssetTex>> = {
+  asphalt: 'asphalt',
+  sidewalk: 'concrete_flat',
+  brick: 'brick',
+  stucco: 'stone',
+  metal: 'brbrick',
+  tile: 'tile_floor',
+  concrete: 'concrete_flat',
+};
+
 export function makePixelTexture(scene: Scene, name: string, kind: TexKind, w = 64, h = 64) {
+  const assetKey = ASSET_KIND[kind];
+  if (assetKey) return assetTexture(scene, assetKey, name);
   const tex = new DynamicTexture(name, { width: w, height: h }, scene, false);
   tex.wrapU = Texture.CLAMP_ADDRESSMODE;
   tex.wrapV = Texture.CLAMP_ADDRESSMODE;
@@ -58,8 +71,15 @@ export function makePixelTexture(scene: Scene, name: string, kind: TexKind, w = 
       if (kind === 'awning_red' && y % 6 < 2) c = p[1];
       if (kind === 'window' && x % 16 < 2 && y % 16 < 2) c = '#101820';
       if (kind === 'mural') {
-        const band = Math.floor(y / 8);
-        c = p[(band + x) % p.length];
+        const u = x / w;
+        const v = y / h;
+        if (u < 0.15 || u > 0.92) c = '#1a1820';
+        else if (v < 0.12) c = '#283038';
+        else if (u > 0.2 && u < 0.45 && v > 0.2 && v < 0.55) c = '#e04050';
+        else if (u > 0.45 && u < 0.7 && v > 0.25 && v < 0.6) c = '#40a8d8';
+        else if (u > 0.55 && u < 0.85 && v > 0.55 && v < 0.85) c = '#f0c040';
+        else if ((u * 12 + v * 8) % 5 === 0) c = '#c060a0';
+        else c = p[(Math.floor(v * 6) + Math.floor(u * 4)) % p.length];
       }
       ctx.fillStyle = c;
       ctx.fillRect(x, y, 1, 1);

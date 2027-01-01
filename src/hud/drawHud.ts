@@ -56,12 +56,15 @@ function drawPhone(ctx: CanvasRenderingContext2D, raised: boolean) {
 
 function drawStatusBar(ctx: CanvasRenderingContext2D, state: GameState) {
   const y = VIEW_H;
-  ctx.fillStyle = '#282828';
+  ctx.fillStyle = '#1a1818';
   ctx.fillRect(0, y, VIEW_W, STATUS_H);
-  ctx.fillStyle = '#3a4a38';
-  ctx.fillRect(0, y, VIEW_W, 3);
+  ctx.fillStyle = '#3c3428';
+  for (let i = 0; i < VIEW_W; i += 4) {
+    ctx.fillStyle = (i >> 2) % 2 ? '#342c24' : '#2a2420';
+    ctx.fillRect(i, y, 4, STATUS_H);
+  }
   ctx.fillStyle = '#48a848';
-  ctx.fillRect(2, y + 5, VIEW_W - 4, 8);
+  ctx.fillRect(2, y + 4, VIEW_W - 4, 10);
 
   const hour = Math.floor(state.timeOfDay * 24);
   const mins = Math.floor((state.timeOfDay * 24 - hour) * 60);
@@ -76,11 +79,12 @@ function drawStatusBar(ctx: CanvasRenderingContext2D, state: GameState) {
   ctx.fillText(`PHO ${state.collect.photos.length}`, 170, y + 24);
 
   if (state.message && state.messageUntil > 0) {
-    ctx.fillStyle = '#e0e8c8';
+    ctx.fillStyle = '#d8e0a8';
     ctx.font = hudMessageFont();
-    const laid = layoutMessageLines((t) => ctx.measureText(t).width, state.message, MESSAGE_BAR_W);
-    laid.lines.slice(0, 2).forEach((ln, i) => {
-      ctx.fillText(ln, MESSAGE_BAR_X, MESSAGE_BAR_Y + 12 + i * 13);
+    const msgW = VIEW_W - PHONE_W - 24;
+    const laid = layoutMessageLines((t) => ctx.measureText(t).width, state.message, msgW);
+    laid.lines.slice(0, 1).forEach((ln) => {
+      ctx.fillText(ln, 8, y + 38);
     });
   }
 
@@ -93,11 +97,24 @@ function drawTransitMap(ctx: CanvasRenderingContext2D, state: GameState) {
   ctx.strokeStyle = '#f0a030';
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(80, 320);
-  ctx.lineTo(180, 280);
-  ctx.lineTo(360, 210);
-  ctx.lineTo(520, 130);
+  ctx.moveTo(60, 300);
+  ctx.lineTo(160, 260);
+  ctx.lineTo(300, 200);
+  ctx.lineTo(480, 120);
   ctx.stroke();
+  const stops = [
+    { label: '16th St', x: 160, y: 260 },
+    { label: '24th St', x: 480, y: 120 },
+  ];
+  ctx.fillStyle = '#e8d8a0';
+  ctx.font = 'bold 10px "Courier New", monospace';
+  for (const s of stops) ctx.fillText(s.label, s.x - 20, s.y - 8);
+  const px = 160 + (state.px + 10) * 4;
+  const py = 260 + (state.pz - 4) * 2;
+  ctx.fillStyle = '#40e050';
+  ctx.beginPath();
+  ctx.arc(Math.max(40, Math.min(VIEW_W - 20, px)), Math.max(40, Math.min(VIEW_H - 20, py)), 5, 0, Math.PI * 2);
+  ctx.fill();
   ctx.fillStyle = '#c0d0e0';
   ctx.font = 'bold 14px "Courier New", monospace';
   ctx.fillText('MUNI / BART — 16TH MISSION', 24, 32);

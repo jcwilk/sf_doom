@@ -67,7 +67,7 @@ Events include `tick` and `ts`. In the browser they appear in:
 
 ## Writing a scenario
 
-Add `scenarios/my-feature.ts` exporting a `ScenarioDef`, register in `scenarios/registry.ts` only if it covers behavior no existing scenario exercises.
+Add or extend a scenario only when needed for coverage or an active bug repro. Register in `scenarios/registry.ts` and remove registrations when you delete or merge scenarios.
 
 ```ts
 export const myFeature: ScenarioDef = {

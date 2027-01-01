@@ -12,6 +12,8 @@ import * as rng from './rng.ts';
 import type { GameRuntime } from './runtime.ts';
 import { stairStepHeight } from '../render/sectors.ts';
 import { createInitialState, resetZombies, zoneFootY, type GameState } from './state.ts';
+import { MISSION16_FARE_GATE } from '../world/level16.ts';
+import { periodIndex, todPeriod } from './tod.ts';
 
 export function normalizeAngle(a: number) {
   while (a > Math.PI) a -= Math.PI * 2;
@@ -40,7 +42,7 @@ export function resetGame(rt: GameRuntime, seed: number, fastTime: boolean) {
   rt.state = createInitialState(seed, fastTime);
   rt.input.fastTime = fastTime;
   rt.zombieBumpCooldown = 0;
-  rt.lastTodBucket = Math.floor(rt.state.timeOfDay * 24);
+  rt.lastTodPeriod = periodIndex(todPeriod(rt.state.timeOfDay));
 }
 
 function trackTimeOfDay(rt: GameRuntime, dt: number) {
@@ -48,11 +50,16 @@ function trackTimeOfDay(rt: GameRuntime, dt: number) {
   const rate = rt.input.fastTime ? 0.08 : 0.002;
   st.timeOfDay += dt * rate * rt.timeScale;
   while (st.timeOfDay > 1) st.timeOfDay -= 1;
-  const bucket = Math.floor(st.timeOfDay * 24);
-  if (bucket !== rt.lastTodBucket) {
-    rt.lastTodBucket = bucket;
+  const period = periodIndex(todPeriod(st.timeOfDay));
+  if (period !== rt.lastTodPeriod) {
+    rt.lastTodPeriod = period;
     const { tick, ts } = eventContext();
-    emit({ type: 'time_of_day_changed', tick, ts, hour: bucket });
+    emit({
+      type: 'time_of_day_changed',
+      tick,
+      ts,
+      period: todPeriod(st.timeOfDay),
+    });
   }
 }
 
@@ -80,6 +87,8 @@ export function updateGame(
 
   const now = clock(rt);
   const stunned = now < state.stunUntil;
+
+  checkFareGate(rt);
 
   if (!stunned && state.mapId === '16th-plaza') {
     state.angle = normalizeAngle(state.angle + input.turn * TURN_SPEED * scaledDt);
@@ -114,6 +123,25 @@ export function updateGame(
   }
 
   state.phoneRaised = input.photo || state.transitMapOpen;
+}
+
+function checkFareGate(rt: GameRuntime) {
+  const st = rt.state;
+  if (st.mapId !== '16th-plaza' || st.fareGatePassed) return;
+  const g = MISSION16_FARE_GATE;
+  if (
+    st.px >= g.minX &&
+    st.px <= g.maxX &&
+    st.pz >= g.minZ &&
+    st.pz <= g.maxZ &&
+    st.collect.tickets > 0
+  ) {
+    st.fareGatePassed = true;
+    const { tick, ts } = eventContext();
+    emit({ type: 'fare_gate_passed', tick, ts });
+    st.message = 'Fare gate — tap accepted.';
+    st.messageUntil = 3;
+  }
 }
 
 function sampleGroundY(state: GameState): number {

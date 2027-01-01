@@ -15,7 +15,7 @@ export interface GameRuntime {
   input: GameInput;
   timeScale: number;
   trainRideSeconds: number;
-  lastTodBucket: number;
+  lastTodPeriod: number;
   zombieBumpCooldown: number;
   harnessClock: number;
 }

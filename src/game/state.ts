@@ -46,14 +46,15 @@ export interface GameState {
   transitMapOpen: boolean;
   timeOfDay: number;
   phase: Phase;
+  fareGatePassed: boolean;
 }
 
 export function createInitialState(seed: number, fastTime: boolean): GameState {
   rng.setSeed(seed);
   return {
     mapId: '16th-plaza',
-    px: -10,
-    pz: 14,
+    px: -5.5,
+    pz: 11,
     angle: -Math.PI / 2,
     py: PLAYER_HEIGHT,
     stunUntil: 0,
@@ -75,13 +76,14 @@ export function createInitialState(seed: number, fastTime: boolean): GameState {
     transitMapOpen: false,
     timeOfDay: fastTime ? 0.35 : 0.28,
     phase: 'explore',
+    fareGatePassed: false,
   };
 }
 
 function spawnZombies(): Zombie[] {
   const spots = [
     { id: 'z1', x: 5.5, z: 5 },
-    { id: 'z2', x: -4, z: -2 },
+    { id: 'z2', x: 12, z: 4 },
     { id: 'z3', x: 9, z: 8 },
   ];
   return spots.map((s) => ({

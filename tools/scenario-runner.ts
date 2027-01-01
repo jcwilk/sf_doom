@@ -4,6 +4,7 @@ import * as path from 'path';
 import { fileURLToPath } from 'url';
 import { SCENARIOS, getScenario } from '../scenarios/registry.ts';
 import { runScenarioHeadless } from '../src/sim/runScenario.ts';
+import { runScenarioRender } from '../src/sim/runScenarioBrowser.ts';
 import { configureEventBus } from '../src/events/bus.ts';
 import { EVENT_JSON_SCHEMA } from '../src/events/catalog.ts';
 
@@ -35,6 +36,7 @@ if (args.includes('--write-schema')) {
 
 const list = target === 'all' ? SCENARIOS : [getScenario(target)];
 
+async function main() {
 let exit = 0;
 const summary: unknown[] = [];
 
@@ -56,8 +58,11 @@ for (const def of list) {
     console.log(result.pass ? 'PASS' : 'FAIL', def.id, result);
     if (!result.pass) exit = 1;
   } else {
-    console.error('Render mode: use `npm run capture -- <scenario>` (Playwright). Headless sim only in this CLI.');
-    exit = 1;
+    const result = await runScenarioRender(scenario, root);
+    fs.writeFileSync(path.join(dir, 'summary.json'), JSON.stringify(result, null, 2));
+    summary.push(result);
+    console.log(result.pass ? 'PASS' : 'FAIL', def.id, '(render)', result);
+    if (!result.pass) exit = 1;
   }
 }
 
@@ -67,3 +72,9 @@ fs.writeFileSync(
   JSON.stringify({ pass: exit === 0, runs: summary }, null, 2),
 );
 process.exit(exit);
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

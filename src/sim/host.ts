@@ -1,4 +1,5 @@
 import { pushCircle } from '../world/collision.ts';
+import { ensureMission16Colliders } from '../world/level16.ts';
 import { createInitialState, type GameState } from '../game/state.ts';
 import type { GameRuntime, GameInput } from '../game/runtime.ts';
 import { updateGame, teleport as simTeleport, resetGame, normalizeAngle } from '../game/update.ts';
@@ -10,6 +11,7 @@ import { SimClock } from './clock.ts';
 import { SIM_DT } from './constants.ts';
 import { insideNavVolume, primaryAreaAt } from './areas.ts';
 import { getWaypoint, shortestPath, WAYPOINTS } from './waypoints.ts';
+import { periodIndex, todPeriod } from '../game/tod.ts';
 
 export interface SimHostOptions {
   seed?: number;
@@ -21,10 +23,13 @@ export class SimHost {
   rt: GameRuntime;
   private currentArea: AreaName | null = null;
   private lastStairStep = -1;
-  private lastMoveEmitTick = -999;
   private walkPlan: { path: string[]; index: number } | null = null;
+  private stuckTicks = 0;
+  private progressX = 0;
+  private progressZ = 0;
 
   constructor(opts: SimHostOptions = {}) {
+    ensureMission16Colliders();
     const seed = opts.seed ?? 42;
     const fastTime = opts.fastTime ?? true;
     setSeed(seed);
@@ -42,7 +47,7 @@ export class SimHost {
       },
       timeScale: 1,
       trainRideSeconds: 7,
-      lastTodBucket: Math.floor(state.timeOfDay * 24),
+      lastTodPeriod: periodIndex(todPeriod(state.timeOfDay)),
       zombieBumpCooldown: 0,
       harnessClock: 0,
     };
@@ -84,8 +89,8 @@ export class SimHost {
   ) {
     if (typeof target === 'string') {
       const spots: Record<AreaName, { x: number; z: number; yaw: number }> = {
-        street_mission: { x: -10, z: 18, yaw: -Math.PI / 2 },
-        plaza_16th: { x: -10, z: 14, yaw: -Math.PI / 2 },
+        street_mission: { x: -5.5, z: 11, yaw: -Math.PI / 2 },
+        plaza_16th: { x: -2, z: 8, yaw: -Math.PI / 2 },
         stairs_16th: { x: -7.5, z: -8, yaw: -Math.PI / 2 },
         concourse_16th: { x: 0, z: -12, yaw: -Math.PI / 2 },
         platform_16th: { x: 0, z: -17, yaw: Math.PI / 2 },
@@ -122,7 +127,7 @@ export class SimHost {
 
   setTimeOfDay(t: number) {
     this.rt.state.timeOfDay = ((t % 1) + 1) % 1;
-    this.rt.lastTodBucket = Math.floor(this.rt.state.timeOfDay * 24);
+    this.rt.lastTodPeriod = periodIndex(todPeriod(this.rt.state.timeOfDay));
   }
 
   setTimeScale(scale: number) {
@@ -157,7 +162,37 @@ export class SimHost {
     this.detectStairs(after);
     this.syncArea(this.rt.state);
     this.detectMovement(after);
+    this.detectStuck(after);
     this.clock.advance();
+  }
+
+  private detectStuck(after: PlayerSnap) {
+    const intent = this.rt.input.moveF > 0.05 || this.walkPlan !== null;
+    if (!intent) {
+      this.stuckTicks = 0;
+      this.progressX = after.px;
+      this.progressZ = after.pz;
+      return;
+    }
+    const moved = Math.hypot(after.px - this.progressX, after.pz - this.progressZ);
+    if (moved < 0.04) this.stuckTicks++;
+    else {
+      this.stuckTicks = 0;
+      this.progressX = after.px;
+      this.progressZ = after.pz;
+    }
+    if (this.stuckTicks >= 240) {
+      emit(
+        this.ev({
+          type: 'error',
+          code: 'stuck',
+          message: `no progress at ${after.px.toFixed(2)},${after.pz.toFixed(2)} for ${this.stuckTicks} ticks`,
+        }),
+      );
+      this.walkPlan = null;
+      this.rt.input.moveF = 0;
+      this.stuckTicks = 0;
+    }
   }
 
   private applyWalkPlan() {
@@ -228,9 +263,15 @@ export class SimHost {
     this.lastStairStep = step;
   }
 
+  private lastEmitPx = NaN;
+  private lastEmitPz = NaN;
+
   private detectMovement(after: PlayerSnap) {
-    if (this.clock.tick - this.lastMoveEmitTick < 15) return;
-    this.lastMoveEmitTick = this.clock.tick;
+    const moved = Math.hypot(after.px - this.lastEmitPx, after.pz - this.lastEmitPz);
+    if (Number.isFinite(this.lastEmitPx) && moved < 0.02 && after.angle === this.lastEmitAngle) return;
+    this.lastEmitPx = after.px;
+    this.lastEmitPz = after.pz;
+    this.lastEmitAngle = after.angle;
     emit(
       this.ev({
         type: 'player_moved',
@@ -240,6 +281,8 @@ export class SimHost {
       }),
     );
   }
+
+  private lastEmitAngle = 0;
 
   getState() {
     const s = this.rt.state;

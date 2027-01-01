@@ -8,7 +8,7 @@ export interface Waypoint {
 }
 
 export const WAYPOINTS: Waypoint[] = [
-  { id: 'spawn', x: -10, z: 14, area: 'plaza_16th' },
+  { id: 'spawn', x: -5.5, z: 11, area: 'street_mission' },
   { id: 'plaza_center', x: 2, z: 4, area: 'plaza_16th' },
   { id: 'clipper', x: 3.5, z: 2.5, area: 'plaza_16th' },
   { id: 'mural', x: -13, z: 8, area: 'plaza_16th' },

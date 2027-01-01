@@ -1,7 +1,14 @@
 import { VIEW_W, VIEW_H } from '../config.ts';
 
-/** Fixed 256-color VGA/Doom-inspired LUT (RGB). */
+/** Freedoom PLAYPAL (assets/palette/playpal.bin) when loaded; else fallback LUT. */
+let playPalCache: Uint8Array | null = null;
+
+export function setPlayPal(data: Uint8Array) {
+  playPalCache = data;
+}
+
 export function buildPalette256(): Uint8Array {
+  if (playPalCache && playPalCache.length >= 768) return playPalCache;
   const lut = new Uint8Array(256 * 3);
   let i = 0;
   const push = (r: number, g: number, b: number) => {
@@ -130,4 +137,14 @@ export function quantizeWebGLFrame(
 
 function clamp8(v: number) {
   return Math.max(0, Math.min(255, v));
+}
+
+export async function loadPlayPalIntoPalette() {
+  try {
+    const base = import.meta.env.BASE_URL ?? '/sf_doom/';
+    const res = await fetch(`${base}assets/palette/playpal.bin`);
+    if (res.ok) setPlayPal(new Uint8Array(await res.arrayBuffer()));
+  } catch {
+    /* fallback LUT */
+  }
 }
