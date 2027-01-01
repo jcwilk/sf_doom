@@ -10,6 +10,10 @@ export function setActiveLevelId(id: LevelId) {
   activeId = id;
 }
 
+export function isTestboxLevel(): boolean {
+  return activeLevelId() === 'testbox';
+}
+
 export function activeLevelId(): LevelId {
   if (typeof globalThis !== 'undefined' && 'location' in globalThis) {
     const loc = globalThis as unknown as { location?: { search: string } };

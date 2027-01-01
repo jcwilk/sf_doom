@@ -161,6 +161,7 @@ async function shootAreaViews(views: Record<string, CaptureView>, levelId: Level
           window.__sfdoom.teleport({ x: vp.x, z: vp.z, yaw: vp.yaw });
         }
         window.__sfdoom.setTimeOfDay(0.42);
+        window.__sfdoom.setTimeScale(0);
         window.__sfdoom.tick(12);
       },
       v,

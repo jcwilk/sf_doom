@@ -116,8 +116,7 @@ export function surfaceMaterial(
   }
 
   const def = table[surface as SurfaceId] as SurfaceDef;
-  const [r, g, b] = def.tint;
-  mat.emissiveColor = new Color3(r, g, b);
+  mat.emissiveColor = new Color3(1, 1, 1);
   mat.metadata = { sector, surface, baseTint: def.tint };
 
   if (def.flat) {

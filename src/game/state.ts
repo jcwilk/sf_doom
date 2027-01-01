@@ -1,6 +1,8 @@
 import type { MapZone } from '../config.ts';
 import { PLAYER_HEIGHT } from '../config.ts';
 import * as rng from './rng.ts';
+import { isTestboxLevel } from '../../levels/registry.ts';
+import { getActiveLevel } from '../../levels/registry.ts';
 
 export type Phase = 'explore' | 'train' | 'missionComplete';
 
@@ -49,9 +51,24 @@ export interface GameState {
   fareGatePassed: boolean;
 }
 
+function applyLevelBootstrap(state: GameState) {
+  if (!isTestboxLevel()) return;
+  const level = getActiveLevel();
+  const ps = level.map.things.find((t) => t.kind === 'player_start');
+  if (ps) {
+    state.px = ps.x;
+    state.pz = ps.z;
+    state.angle = ps.yaw ?? state.angle;
+  }
+  state.zombies = [];
+  state.collectibles = [];
+  state.message = 'Testbox: walls, steps, window, sky court';
+  state.messageUntil = 6;
+}
+
 export function createInitialState(seed: number, fastTime: boolean): GameState {
   rng.setSeed(seed);
-  return {
+  const state: GameState = {
     mapId: '16th-plaza',
     px: -11,
     pz: 22,
@@ -78,6 +95,8 @@ export function createInitialState(seed: number, fastTime: boolean): GameState {
     phase: 'explore',
     fareGatePassed: false,
   };
+  applyLevelBootstrap(state);
+  return state;
 }
 
 function spawnZombies(): Zombie[] {

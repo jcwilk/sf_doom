@@ -68,7 +68,7 @@ export function getTestboxLevel(): BuiltLevel {
 }
 
 export const TESTBOX_CAPTURE_VIEWS = {
-  steps: { x: 5, z: 5, yaw: 0.12, label: 'Main room toward stepped portal' },
-  window: { x: 5, z: 8.5, yaw: Math.PI / 2, label: 'North window to sky court' },
+  steps: { x: 5, z: 11.8, yaw: -Math.PI / 2 + 0.15, label: 'Main room toward stepped portal' },
+  window: { x: 5, z: 11.5, yaw: -Math.PI / 2 - 0.05, label: 'North window to sky court' },
   court: { x: 5, z: 14, yaw: -Math.PI / 2 + 0.1, label: 'Sky courtyard' },
 } as const;

@@ -20,6 +20,7 @@ import {
   type SectorId,
 } from '../render/sectors.ts';
 import { applyDoomBrightness } from '../render/doomMaterial.ts';
+import { isTestboxLevel } from '../../levels/registry.ts';
 
 export interface GameScene {
   engine: Engine;
@@ -123,7 +124,9 @@ export function createGameScene(canvas: HTMLCanvasElement): GameScene {
       tod.sky[1] * 0.92 + tod.fog[1] * 0.08,
       tod.sky[2] * 0.92 + tod.fog[2] * 0.08,
     );
-    world.skyDome.isVisible = state.mapId === '16th-plaza' && state.py > -1.5;
+    const testbox = isTestboxLevel();
+    world.skyDome.isVisible =
+      state.mapId === '16th-plaza' && state.py > -1.5 && (!testbox || state.pz > 9.5);
 
     const px = state.px;
     const pz = state.pz;
@@ -161,21 +164,26 @@ export function createGameScene(canvas: HTMLCanvasElement): GameScene {
     state.zombies.forEach((z, i) => {
       const zm = zombieMeshes[i];
       zm.position.set(z.x, 0.85, z.z);
-      zm.isVisible = state.mapId === '16th-plaza';
+      zm.isVisible = state.mapId === '16th-plaza' && !testbox;
       const mat = zm.material as StandardMaterial;
       mat.emissiveTexture = zombieFrames[z.frame];
       applySectorLight(px, pz, mat, 'plaza', z.x, z.z, tod.global);
     });
 
     world.propBillboards.forEach((p) => {
-      p.mesh.isVisible = state.mapId === '16th-plaza';
+      p.mesh.isVisible = state.mapId === '16th-plaza' && !testbox;
       const m = p.mesh.material as StandardMaterial;
       m.metadata = { ...(m.metadata ?? {}), baseTint: [1, 1, 1] };
       applySectorLight(px, pz, m, p.sector, p.x, p.z, tod.global);
     });
 
     const clipper = state.collectibles.find((c) => c.id === 'clipper');
-    clipperMesh.isVisible = !!(clipper && !clipper.taken && state.mapId === '16th-plaza');
+    clipperMesh.isVisible = !!(
+      clipper &&
+      !clipper.taken &&
+      state.mapId === '16th-plaza' &&
+      !testbox
+    );
     if (clipper && !clipper.taken) {
       clipperMesh.position.set(clipper.x, 1.1, clipper.z);
       applySectorLight(px, pz, clipMat, 'plaza', clipper.x, clipper.z, tod.global);
@@ -186,7 +194,10 @@ export function createGameScene(canvas: HTMLCanvasElement): GameScene {
       const sec = (mesh.metadata?.sector as SectorId) ?? 'street';
       const id = mesh.name;
       if (inCar) {
-        mesh.isVisible = sec === 'train' || id.startsWith('train_car');
+        mesh.isVisible =
+          sec === 'train' ||
+          id.includes('train_car') ||
+          id.includes('train_shell');
       } else if (id.startsWith('train_car')) {
         mesh.isVisible = false;
       } else {

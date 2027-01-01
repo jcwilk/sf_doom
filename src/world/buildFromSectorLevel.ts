@@ -2,7 +2,7 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { Scene } from '@babylonjs/core/scene';
-import { getActiveLevel } from '../../levels/registry.ts';
+import { activeLevelId, getLevelById, setActiveLevelId, type LevelId } from '../../levels/registry.ts';
 import { buildLevelMeshes } from '../level/buildMeshes.ts';
 import { registerMission16SectorColliders } from '../level/registerColliders.ts';
 import { spriteBillboard, type SpriteAssetKey } from '../textures/sprites.ts';
@@ -40,9 +40,20 @@ export interface WorldRefs {
   propBillboards: PropBillboard[];
 }
 
+function resolveLevelId(): LevelId {
+  if (typeof globalThis !== 'undefined' && 'location' in globalThis) {
+    const loc = globalThis as unknown as { location?: { search: string } };
+    const q = new URLSearchParams(loc.location?.search ?? '').get('level');
+    if (q === 'testbox' || q === 'mission16') return q;
+  }
+  return activeLevelId();
+}
+
 export function buildMission16World(scene: Scene): WorldRefs {
+  const levelId = resolveLevelId();
+  setActiveLevelId(levelId);
+  const level = getLevelById(levelId);
   registerMission16SectorColliders();
-  const level = getActiveLevel();
   const { litMeshes } = buildLevelMeshes(scene, level);
   const skyDome = buildSky(scene);
   const propBillboards: PropBillboard[] = [];
