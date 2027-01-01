@@ -107,9 +107,15 @@ export class SimHost {
   teleportXYZ(x: number, z: number, yaw = 0, mapId: GameState['mapId'] = '16th-plaza') {
     simTeleport(this.rt.state, mapId, x, z, yaw);
     if (mapId === 'bart-car') {
+      const wasRiding = this.rt.state.trainRiding;
       this.rt.state.trainRiding = true;
       this.rt.state.trainDoorsClosed = true;
       this.rt.state.trainProgress = 0.35;
+      if (!wasRiding) {
+        emit(this.ev({ type: 'boarded_train' }));
+        emit(this.ev({ type: 'doors_closed' }));
+        emit(this.ev({ type: 'ride_started' }));
+      }
     }
     this.rt.harnessClock = this.clock.time * 1000;
     this.syncArea(this.rt.state);
