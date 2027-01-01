@@ -6,6 +6,7 @@ export function executeScenarioStep(
   step: ScenarioCommand,
   maxTicks: number,
   ticksRun: { n: number },
+  onTick?: () => void,
 ): string | null {
   switch (step.cmd) {
     case 'setSeed':
@@ -15,18 +16,26 @@ export function executeScenarioStep(
       if (step.area) host.teleportAreaOrPos(step.area);
       else host.teleportXYZ(step.x ?? 0, step.z ?? 0, step.yaw ?? 0, '16th-plaza', step.layer);
       break;
-    case 'input':
+    case 'input': {
+      const snap = host.getState();
+      const probe = { px: snap.px, pz: snap.pz, angle: snap.yaw };
+      const inp = { moveF: step.moveF ?? 0, moveS: step.moveS ?? 0, turn: step.turn ?? 0 };
       for (let i = 0; i < step.ticks; i++) {
-        host.setInput({ moveF: step.moveF ?? 0, moveS: step.moveS ?? 0, turn: step.turn ?? 0 });
+        host.setInput(inp);
         host.tickOnce();
+        onTick?.();
         ticksRun.n++;
       }
+      host.setInput({ moveF: 0, moveS: 0, turn: 0 });
+      host.assertInputAxes(inp, probe);
       break;
+    }
     case 'walkTo': {
       host.walkTo(step.waypoint);
       const limit = step.maxTicks ?? maxTicks - ticksRun.n;
       for (let i = 0; i < limit && host.getState().tick < maxTicks; i++) {
         host.tickOnce();
+        onTick?.();
         ticksRun.n++;
         if (!host.isWalkingActive()) break;
       }
@@ -37,12 +46,18 @@ export function executeScenarioStep(
     }
     case 'action':
       host.action(step.name);
-      host.tick(3);
-      ticksRun.n += 3;
+      for (let i = 0; i < 3; i++) {
+        host.tickOnce();
+        onTick?.();
+        ticksRun.n++;
+      }
       break;
     case 'tick':
-      host.tick(step.n);
-      ticksRun.n += step.n;
+      for (let i = 0; i < step.n; i++) {
+        host.tickOnce();
+        onTick?.();
+        ticksRun.n++;
+      }
       break;
     case 'setTimeOfDay':
       host.setTimeOfDay(step.t);

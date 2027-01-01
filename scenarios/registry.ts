@@ -4,6 +4,7 @@ import { zombieEncounter } from './zombie-encounter.ts';
 import { navSpineIntegrity } from './nav-spine-integrity.ts';
 import { mapAndSky } from './map-and-sky.ts';
 import { pitVisibility } from './pit-visibility.ts';
+import { movementAxes } from './movement-axes.ts';
 
 /** Small set of high-parity integration scenarios — see AGENTS.md testing policy. */
 export const SCENARIOS: ScenarioDef[] = [
@@ -12,6 +13,7 @@ export const SCENARIOS: ScenarioDef[] = [
   navSpineIntegrity,
   mapAndSky,
   pitVisibility,
+  movementAxes,
 ];
 
 export function getScenario(id: string): ScenarioDef {
