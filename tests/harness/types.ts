@@ -21,7 +21,7 @@ export type ScenarioStep =
   | { type: 'action'; name: 'interact' | 'photo' | 'toggleMap' }
   | {
       type: 'teleport';
-      map: '16th-plaza' | 'bart-car' | '24th-plaza';
+      map: '16th-plaza' | 'bart-car';
       x: number;
       y: number;
       angle?: number;

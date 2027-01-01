@@ -3,5 +3,6 @@ dist/
 .DS_Store
 *.log
 playwright-report/
+playwright-artifacts/
 test-results/
 /opt/cursor/artifacts/playwright-*

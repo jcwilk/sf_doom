@@ -1,24 +1,18 @@
-import { VIEW_W, VIEW_H, FRAME_H } from './engine/constants.ts';
+import { VIEW_W, VIEW_H, MOUSE_SENS } from './config.ts';
 import { applyFrameSize } from './layout/frameLayout.ts';
-import { buildTextures } from './engine/textures.ts';
-import { SectorRenderer, buildPhoneTexture } from './engine/renderer.ts';
-import type { SpriteDraw } from './engine/renderer.ts';
-import { buildZombieTexture } from './game/zombieTexture.ts';
-import {
-  updateGame,
-  currentMap,
-  skyForTime,
-  MOUSE_SENS,
-  setHarnessClock,
-} from './game/gameState.ts';
+import { createGameScene } from './babylon/scene.ts';
+import { updateGame } from './game/update.ts';
 import { drawHud, setupHudCanvas } from './hud/drawHud.ts';
-import { bootHarnessState, installSfDoomHarness, startMissionEvents } from './debug/sfdoomHarness.ts';
+import {
+  bootHarnessState,
+  installSfDoomHarness,
+  startMissionEvents,
+} from './debug/sfdoomHarness.ts';
 import type { GameRuntime } from './game/runtime.ts';
 
 const params = new URLSearchParams(location.search);
 const fastTime = params.has('fasttime') || params.has('fastTime');
-const seedParam = params.get('seed');
-const bootSeed = seedParam ? Number(seedParam) : 42;
+const bootSeed = params.get('seed') ? Number(params.get('seed')) : 42;
 
 const gameCanvas = document.getElementById('game') as HTMLCanvasElement;
 const hudCanvas = document.getElementById('hud') as HTMLCanvasElement;
@@ -29,19 +23,12 @@ gameCanvas.width = VIEW_W;
 gameCanvas.height = VIEW_H;
 setupHudCanvas(hudCanvas);
 
-const gctx = gameCanvas.getContext('2d', { alpha: false })!;
-const hctx = hudCanvas.getContext('2d')!;
-gctx.imageSmoothingEnabled = false;
+const gs = createGameScene(gameCanvas);
+const hctx = hudCanvas.getContext('2d', { alpha: false })!;
 hctx.imageSmoothingEnabled = false;
 
-const renderer = new SectorRenderer(gctx);
-const textures = buildTextures();
-const zombieTexIndex = textures.length;
-textures.push(buildZombieTexture());
-const phoneTexIndex = textures.length;
-textures.push(buildPhoneTexture());
-
 const rt: GameRuntime = bootHarnessState(bootSeed, fastTime);
+gs.syncFromState(rt.state);
 startMissionEvents();
 
 let pointerLocked = false;
@@ -49,6 +36,8 @@ let lastT = performance.now();
 
 function resize() {
   applyFrameSize(frame, hudCanvas, window.innerWidth, window.innerHeight);
+  gs.engine.setHardwareScalingLevel(1);
+  gs.engine.resize();
 }
 
 export function dismissStartOverlay() {
@@ -120,10 +109,8 @@ inputSurface.addEventListener(
   (e) => {
     for (const t of e.touches) {
       if (t.identifier === touchId) {
-        const dx = t.clientX - touchStart.x;
-        const dy = t.clientY - touchStart.y;
-        touchMoveF = clamp(dy / -60, -1, 1);
-        touchTurn = clamp(dx / 80, -1, 1);
+        touchMoveF = clamp((t.clientY - touchStart.y) / -60, -1, 1);
+        touchTurn = clamp((t.clientX - touchStart.x) / 80, -1, 1);
         e.preventDefault();
       }
     }
@@ -140,75 +127,35 @@ function clamp(v: number, lo: number, hi: number) {
   return Math.max(lo, Math.min(hi, v));
 }
 
-function buildSprites(): SpriteDraw[] {
-  const state = rt.state;
-  const sprites: SpriteDraw[] = [];
-  for (const t of state.things) {
-    if (t.kind === 'ticket') sprites.push({ x: t.x, y: t.y, tex: 5, scale: 0.35 });
-    if (t.kind === 'sign') sprites.push({ x: t.x, y: t.y, tex: 6, scale: 0.9 });
-    if (t.kind === 'photo') sprites.push({ x: t.x, y: t.y, tex: 2, scale: t.id === 'mural' ? 1.4 : 0.8 });
-    if (t.kind === 'board') sprites.push({ x: t.x, y: t.y, tex: 7, scale: 0.6 });
-  }
-  if (state.mapId === '16th-plaza') {
-    for (const z of state.zombies) {
-      sprites.push({ x: z.x, y: z.y, tex: zombieTexIndex, scale: 1.1, tint: [200, 80, 220] });
-    }
-  }
-  return sprites;
-}
-
 function paintFrame() {
   const state = rt.state;
-  const map = currentMap(state);
-  const sky = skyForTime(state.timeOfDay);
-  const floorTint: [number, number, number] = [
-    55 + sky.horizon[0] * 0.15,
-    50 + sky.horizon[1] * 0.12,
-    45 + sky.horizon[2] * 0.1,
-  ];
-  const phoneTex = textures[phoneTexIndex];
-
   if (!state.transitMapOpen) {
-    renderer.renderFrame({
-      px: state.px,
-      py: state.py,
-      angle: state.angle,
-      walls: map.walls,
-      sectors: map.sectors,
-      textures,
-      sprites: buildSprites(),
-      sky,
-      floorTint,
-      phoneRaised: state.phoneRaised,
-      phoneTex,
-      trainWindowStripe: state.mapId === 'bart-car' ? state.trainProgress * 40 : undefined,
-      interiorCeiling: state.mapId === 'bart-car',
-    });
-    hctx.clearRect(0, 0, VIEW_W, FRAME_H);
-    hctx.drawImage(gameCanvas, 0, 0);
-    drawHud(hctx, state);
+    hctx.drawImage(gameCanvas, 0, 0, VIEW_W, VIEW_H);
   } else {
-    hctx.clearRect(0, 0, VIEW_W, FRAME_H);
-    drawHud(hctx, state);
+    hctx.fillStyle = '#000';
+    hctx.fillRect(0, 0, VIEW_W, VIEW_H);
   }
+  drawHud(hctx, state);
 }
 
 function frameLoop(now: number) {
   const dt = Math.min(0.05, (now - lastT) / 1000);
   lastT = now;
-  setHarnessClock(0);
+  rt.harnessClock += dt * 1000;
   syncInput();
 
-  const pulseInteract = rt.input.interact;
-  const pulsePhoto = rt.input.photo;
-  const pulseMap = rt.input.mapToggle;
+  const wasInteract = rt.input.interact;
+  const wasPhoto = rt.input.photo;
+  const wasMap = rt.input.mapToggle;
 
-  updateGame(rt, dt);
+  updateGame(rt, dt, gs.pushPlayer);
+  gs.syncFromState(rt.state);
 
-  if (pulseInteract && !rt.input.interact) rt.input.interact = false;
-  if (pulsePhoto && !rt.input.photo) rt.input.photo = false;
-  if (pulseMap && !rt.input.mapToggle) rt.input.mapToggle = false;
+  if (wasInteract && !rt.input.interact) rt.input.interact = false;
+  if (wasPhoto && !rt.input.photo) rt.input.photo = false;
+  if (wasMap && !rt.input.mapToggle) rt.input.mapToggle = false;
 
+  gs.scene.render();
   paintFrame();
   requestAnimationFrame(frameLoop);
 }
@@ -221,7 +168,7 @@ declare global {
   }
 }
 
-window.__sfdoom = installSfDoomHarness(rt, paintFrame, {
+window.__sfdoom = installSfDoomHarness(rt, gs, paintFrame, {
   hudCanvas,
   frame,
   dismissStart: dismissStartOverlay,

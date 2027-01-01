@@ -1,6 +1,7 @@
-import { missionCorridor } from './mission-corridor.ts';
+import { mission16Slice } from './mission16-slice.ts';
 import { layoutSanity } from './layout-sanity.ts';
 import { touchDrag } from './touch-drag.ts';
+import { docScreens } from './doc-screens.ts';
 import type { ScenarioDef, ViewportDef } from '../harness/types.ts';
 
 export const VIEWPORTS: ViewportDef[] = [
@@ -9,7 +10,7 @@ export const VIEWPORTS: ViewportDef[] = [
   { id: 'mobile-360', width: 360, height: 780, deviceScaleFactor: 3 },
 ];
 
-export const SCENARIOS: ScenarioDef[] = [missionCorridor, layoutSanity, touchDrag];
+export const SCENARIOS: ScenarioDef[] = [mission16Slice, layoutSanity, touchDrag, docScreens];
 
 export function runsForViewport(viewportId: string): ScenarioDef[] {
   return SCENARIOS.filter((s) => s.viewports.includes(viewportId));
