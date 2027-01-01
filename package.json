@@ -7,11 +7,16 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "playtest": "npm run build && playwright test",
+    "scenario": "tsx tools/scenario-runner.ts",
+    "scenario:schema": "tsx tools/scenario-runner.ts --write-schema",
+    "capture": "npm run build && tsx tools/capture.ts",
+    "playtest": "npm run build && npm run scenario -- all --headless && playwright test",
     "playtest:headed": "playwright test --headed"
   },
   "devDependencies": {
     "@playwright/test": "^1.49.1",
+    "@types/node": "^22.10.2",
+    "tsx": "^4.19.2",
     "typescript": "~5.6.3",
     "vite": "^6.0.5"
   },

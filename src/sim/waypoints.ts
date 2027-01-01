@@ -1,0 +1,72 @@
+import type { AreaName } from '../events/catalog.ts';
+
+export interface Waypoint {
+  id: string;
+  x: number;
+  z: number;
+  area: AreaName;
+}
+
+export const WAYPOINTS: Waypoint[] = [
+  { id: 'spawn', x: -10, z: 14, area: 'plaza_16th' },
+  { id: 'plaza_center', x: 2, z: 4, area: 'plaza_16th' },
+  { id: 'clipper', x: 3.5, z: 2.5, area: 'plaza_16th' },
+  { id: 'mural', x: -13, z: 8, area: 'plaza_16th' },
+  { id: 'kiosk_w', x: -7.5, z: -3, area: 'plaza_16th' },
+  { id: 'stairs_top', x: -7.5, z: -6, area: 'stairs_16th' },
+  { id: 'stairs_mid', x: 0, z: -10, area: 'stairs_16th' },
+  { id: 'concourse', x: 0, z: -12, area: 'concourse_16th' },
+  { id: 'platform', x: 0, z: -17, area: 'platform_16th' },
+  { id: 'train_entry', x: 0, z: -17, area: 'platform_16th' },
+];
+
+/** Undirected edges along walkable spine. */
+export const WAYPOINT_EDGES: [string, string][] = [
+  ['spawn', 'plaza_center'],
+  ['plaza_center', 'clipper'],
+  ['plaza_center', 'mural'],
+  ['plaza_center', 'kiosk_w'],
+  ['kiosk_w', 'stairs_top'],
+  ['stairs_top', 'stairs_mid'],
+  ['stairs_mid', 'concourse'],
+  ['concourse', 'platform'],
+  ['platform', 'train_entry'],
+];
+
+const wpMap = new Map(WAYPOINTS.map((w) => [w.id, w]));
+
+export function getWaypoint(id: string): Waypoint {
+  const w = wpMap.get(id);
+  if (!w) throw new Error(`unknown waypoint: ${id}`);
+  return w;
+}
+
+export function shortestPath(fromId: string, toId: string): string[] {
+  if (fromId === toId) return [fromId];
+  const adj = new Map<string, string[]>();
+  for (const [a, b] of WAYPOINT_EDGES) {
+    if (!adj.has(a)) adj.set(a, []);
+    if (!adj.has(b)) adj.set(b, []);
+    adj.get(a)!.push(b);
+    adj.get(b)!.push(a);
+  }
+  const q = [fromId];
+  const prev = new Map<string, string | null>([[fromId, null]]);
+  while (q.length) {
+    const n = q.shift()!;
+    if (n === toId) break;
+    for (const nb of adj.get(n) ?? []) {
+      if (prev.has(nb)) continue;
+      prev.set(nb, n);
+      q.push(nb);
+    }
+  }
+  if (!prev.has(toId)) return [fromId, toId];
+  const path: string[] = [];
+  let cur: string | null = toId;
+  while (cur) {
+    path.unshift(cur);
+    cur = prev.get(cur) ?? null;
+  }
+  return path;
+}

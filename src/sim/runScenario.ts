@@ -1,0 +1,47 @@
+import type { ScenarioDef } from '../../scenarios/types.ts';
+import type { SimEventType } from '../events/catalog.ts';
+import { SimHost } from './host.ts';
+import { eventsSnapshot } from '../events/bus.ts';
+import { executeScenarioStep } from './scenarioStep.ts';
+
+export interface ScenarioResult {
+  id: string;
+  pass: boolean;
+  ticks: number;
+  missingEvents: SimEventType[];
+  forbiddenSeen: SimEventType[];
+  errors: string[];
+}
+
+export function runScenarioHeadless(def: ScenarioDef): ScenarioResult {
+  const host = new SimHost({ seed: def.seed ?? 42, fastTime: true });
+  const maxTicks = def.maxTicks ?? 5000;
+  const ticksRun = { n: 0 };
+  const errors: string[] = [];
+
+  for (const step of def.steps) {
+    if (ticksRun.n >= maxTicks) break;
+    try {
+      const err = executeScenarioStep(host, step, maxTicks, ticksRun);
+      if (err) errors.push(err);
+    } catch (e) {
+      errors.push(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  const events = eventsSnapshot();
+  const types = events.map((e) => e.type);
+  const missing =
+    def.expectEvents?.filter((t) => !types.includes(t)) ?? [];
+  const forbiddenSeen =
+    def.forbidEvents?.filter((t) => types.includes(t)) ?? [];
+
+  return {
+    id: def.id,
+    pass: missing.length === 0 && forbiddenSeen.length === 0 && errors.length === 0,
+    ticks: host.clock.tick,
+    missingEvents: missing,
+    forbiddenSeen,
+    errors,
+  };
+}

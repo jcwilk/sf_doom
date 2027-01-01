@@ -7,6 +7,7 @@ import {
 } from '../config.ts';
 import type { MapZone } from '../config.ts';
 import { emit } from './events.ts';
+import { eventContext } from '../events/context.ts';
 import * as rng from './rng.ts';
 import type { GameRuntime } from './runtime.ts';
 import { stairStepHeight } from '../render/sectors.ts';
@@ -50,7 +51,8 @@ function trackTimeOfDay(rt: GameRuntime, dt: number) {
   const bucket = Math.floor(st.timeOfDay * 24);
   if (bucket !== rt.lastTodBucket) {
     rt.lastTodBucket = bucket;
-    emit('tod.changed');
+    const { tick, ts } = eventContext();
+    emit({ type: 'time_of_day_changed', tick, ts, hour: bucket });
   }
 }
 
@@ -65,7 +67,8 @@ export function updateGame(
 
   if (input.mapToggle) {
     state.transitMapOpen = !state.transitMapOpen;
-    emit(state.transitMapOpen ? 'map.opened' : 'map.closed');
+    const { tick, ts } = eventContext();
+    emit({ type: state.transitMapOpen ? 'map_opened' : 'map_closed', tick, ts });
     input.mapToggle = false;
   }
 
@@ -151,7 +154,8 @@ function updateZombies(
     if (d < PLAYER_RADIUS + ZOMBIE_RADIUS && z.bumpCooldown <= 0) {
       z.bumpCooldown = 1.8;
       state.stunUntil = now + 0.35;
-      emit('hazard.hit:zombie');
+      const { tick, ts } = eventContext();
+      emit({ type: 'zombie_bump', tick, ts, zombieId: z.id });
     }
   }
 }
@@ -166,7 +170,15 @@ function tryInteract(rt: GameRuntime) {
         state.collect.tickets += 1;
         state.message = 'Clipper card acquired.';
         state.messageUntil = 3;
-        emit('collectible.picked:ticket');
+        const { tick, ts } = eventContext();
+        emit({
+          type: 'collectible_picked',
+          tick,
+          ts,
+          id: c.id,
+          kind: c.kind,
+        });
+        emit({ type: 'hud_message', tick, ts, text: state.message });
         return;
       }
     }
@@ -187,14 +199,21 @@ function boardTrain(rt: GameRuntime) {
   state.phase = 'train';
   state.message = 'On BART toward 24th St. Doors closing — enjoy the ride.';
   state.messageUntil = 6;
-  emit('train.boarded');
+  const { tick, ts } = eventContext();
+  emit({ type: 'boarded_train', tick, ts });
+  emit({ type: 'hud_message', tick, ts, text: state.message });
   state.trainDoorAnim = 0;
 }
 
 function tickTrainDoors(state: GameState, dt: number) {
   if (!state.trainRiding || state.trainDoorsClosed) return;
   state.trainDoorAnim += dt;
-  if (state.trainDoorAnim >= 1.2) state.trainDoorsClosed = true;
+  if (state.trainDoorAnim >= 1.2 && !state.trainDoorsClosed) {
+    state.trainDoorsClosed = true;
+    const { tick, ts } = eventContext();
+    emit({ type: 'doors_closed', tick, ts });
+    emit({ type: 'ride_started', tick, ts });
+  }
 }
 
 function updateTrainRide(rt: GameRuntime, dt: number) {
@@ -203,16 +222,19 @@ function updateTrainRide(rt: GameRuntime, dt: number) {
   state.trainProgress += dt / rt.trainRideSeconds;
   if (state.trainProgress >= 1 && !state.trainArrived) {
     state.trainArrived = true;
-    emit('train.arrived:24th');
+    const { tick, ts } = eventContext();
+    emit({ type: 'ride_arrived', tick, ts, destination: '24th_st' });
     state.message = 'Arrival at 24th St — stubbed for this slice.';
     state.messageUntil = 5;
+    emit({ type: 'hud_message', tick, ts, text: state.message });
   }
 }
 
 function tryPhoto(rt: GameRuntime) {
   const state = rt.state;
   if (state.mapId !== '16th-plaza') {
-    emit('photo.blocked');
+    const { tick, ts } = eventContext();
+    emit({ type: 'photo_blocked', tick, ts, reason: 'wrong_zone' });
     state.message = 'Nothing to photograph here.';
     state.messageUntil = 2;
     return;
@@ -226,7 +248,8 @@ function tryPhoto(rt: GameRuntime) {
   const fz = Math.sin(state.angle);
   const dot = d > 0.01 ? (fx * dx + fz * dz) / d : 0;
   if (d > INTERACT_DIST * 1.5 || dot < 0.35) {
-    emit('photo.blocked');
+    const { tick, ts } = eventContext();
+    emit({ type: 'photo_blocked', tick, ts, reason: 'not_in_frame' });
     state.message = 'Mural not in frame. Step closer on Bartlett Alley.';
     state.messageUntil = 3;
     return;
@@ -234,13 +257,21 @@ function tryPhoto(rt: GameRuntime) {
   if (!mural.taken) {
     mural.taken = true;
     state.collect.photos.push('mural');
-    emit('photo.taken:mural');
+    const { tick, ts } = eventContext();
+    emit({ type: 'photo_taken', tick, ts, subject: 'mural' });
     if (!state.missionDone) {
       state.missionDone = true;
       state.phase = 'missionComplete';
-      emit('mission.completed');
+      emit({
+        type: 'mission_updated',
+        tick,
+        ts,
+        done: true,
+        phase: state.phase,
+      });
     }
     state.message = 'Mural captured!';
+    emit({ type: 'hud_message', tick, ts, text: state.message });
     state.messageUntil = 4;
   }
 }

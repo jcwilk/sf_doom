@@ -1,0 +1,25 @@
+import type { AreaName, SimEventType } from '../src/events/catalog.ts';
+
+export type ScenarioCommand =
+  | { cmd: 'setSeed'; seed: number }
+  | { cmd: 'teleport'; area?: AreaName; x?: number; z?: number; yaw?: number }
+  | { cmd: 'input'; moveF?: number; moveS?: number; turn?: number; ticks: number }
+  | { cmd: 'walkTo'; waypoint: string; maxTicks?: number }
+  | { cmd: 'action'; name: 'interact' | 'photo' | 'toggleMap' }
+  | { cmd: 'tick'; n: number }
+  | { cmd: 'setTimeOfDay'; t: number }
+  | { cmd: 'setTrainRideSeconds'; sec: number }
+  | { cmd: 'setTimeScale'; scale: number }
+  | { cmd: 'waitEvent'; type: SimEventType; timeoutTicks?: number };
+
+export interface ScenarioDef {
+  id: string;
+  title: string;
+  seed?: number;
+  maxTicks?: number;
+  steps: ScenarioCommand[];
+  /** Must appear (any order unless ordered: true). */
+  expectEvents?: SimEventType[];
+  ordered?: boolean;
+  forbidEvents?: SimEventType[];
+}

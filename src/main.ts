@@ -1,15 +1,13 @@
 import { VIEW_W, VIEW_H, MOUSE_SENS } from './config.ts';
 import { applyFrameSize } from './layout/frameLayout.ts';
 import { createGameScene } from './babylon/scene.ts';
-import { updateGame } from './game/update.ts';
 import { drawHud, setupHudCanvas } from './hud/drawHud.ts';
-import {
-  bootHarnessState,
-  installSfDoomHarness,
-  startMissionEvents,
-} from './debug/sfdoomHarness.ts';
-import type { GameRuntime } from './game/runtime.ts';
+import { installSfDoomHarness } from './debug/sfdoomHarness.ts';
 import { buildPalette256, quantizeWebGLFrame } from './render/palette.ts';
+import { SimHost } from './sim/host.ts';
+import { SIM_DT } from './sim/constants.ts';
+import { drawDebugOverlays, parseDebugFlags } from './debug/overlays.ts';
+import type { AreaName } from './events/catalog.ts';
 
 const gamePalette = buildPalette256();
 let quantizedView: HTMLCanvasElement | null = null;
@@ -17,6 +15,10 @@ let quantizedView: HTMLCanvasElement | null = null;
 const params = new URLSearchParams(location.search);
 const fastTime = params.has('fasttime') || params.has('fastTime');
 const bootSeed = params.get('seed') ? Number(params.get('seed')) : 42;
+const bootArea = params.get('area');
+const bootTime = params.get('time');
+const bootScenario = params.get('scenario');
+const debugFlags = parseDebugFlags(params.get('debug'));
 
 const gameCanvas = document.getElementById('game') as HTMLCanvasElement;
 const hudCanvas = document.getElementById('hud') as HTMLCanvasElement;
@@ -31,12 +33,15 @@ const gs = createGameScene(gameCanvas);
 const hctx = hudCanvas.getContext('2d', { alpha: false })!;
 hctx.imageSmoothingEnabled = false;
 
-const rt: GameRuntime = bootHarnessState(bootSeed, fastTime);
-gs.syncFromState(rt.state);
-startMissionEvents();
+const host = new SimHost({ seed: bootSeed, fastTime });
+if (bootArea) host.teleportAreaOrPos(bootArea as AreaName);
+if (bootTime) host.setTimeOfDay(Number(bootTime));
+gs.syncFromState(host.rt.state);
 
 let pointerLocked = false;
 let lastT = performance.now();
+let simAccumulator = 0;
+let fpsSmoothed = 60;
 
 function resize() {
   applyFrameSize(frame, hudCanvas, window.innerWidth, window.innerHeight);
@@ -57,9 +62,9 @@ window.addEventListener('keydown', (e) => {
   keys.add(e.key.toLowerCase());
   if (e.key === 'ArrowLeft') keys.add('arrowleft');
   if (e.key === 'ArrowRight') keys.add('arrowright');
-  if (e.key.toLowerCase() === 'e') rt.input.interact = true;
-  if (e.key.toLowerCase() === 'f') rt.input.photo = true;
-  if (e.key.toLowerCase() === 'm') rt.input.mapToggle = true;
+  if (e.key.toLowerCase() === 'e') host.rt.input.interact = true;
+  if (e.key.toLowerCase() === 'f') host.rt.input.photo = true;
+  if (e.key.toLowerCase() === 'm') host.rt.input.mapToggle = true;
 });
 window.addEventListener('keyup', (e) => {
   keys.delete(e.key.toLowerCase());
@@ -74,9 +79,9 @@ function syncInput() {
   const keyMoveF = (keys.has('w') ? 1 : 0) + (keys.has('s') ? -1 : 0);
   const keyMoveS = (keys.has('d') ? 1 : 0) + (keys.has('a') ? -1 : 0);
   const keyTurn = (keys.has('arrowright') ? 1 : 0) + (keys.has('arrowleft') ? -1 : 0);
-  rt.input.moveF = clamp(keyMoveF + touchMoveF, -1, 1);
-  rt.input.moveS = clamp(keyMoveS, -1, 1);
-  rt.input.turn = clamp(keyTurn + touchTurn, -1, 1);
+  host.rt.input.moveF = clamp(keyMoveF + touchMoveF, -1, 1);
+  host.rt.input.moveS = clamp(keyMoveS, -1, 1);
+  host.rt.input.turn = clamp(keyTurn + touchTurn, -1, 1);
 }
 
 const inputSurface = hudCanvas;
@@ -92,7 +97,7 @@ hint.addEventListener('click', () => {
 
 inputSurface.addEventListener('mousemove', (e) => {
   if (!pointerLocked) return;
-  rt.state.angle -= e.movementX * MOUSE_SENS;
+  host.rt.state.angle -= e.movementX * MOUSE_SENS;
 });
 
 let touchId: number | null = null;
@@ -138,7 +143,7 @@ export function renderAndPaint() {
 }
 
 function paintFrame() {
-  const state = rt.state;
+  const state = host.rt.state;
   if (!state.transitMapOpen && quantizedView) {
     hctx.drawImage(quantizedView, 0, 0, VIEW_W, VIEW_H);
   } else {
@@ -146,24 +151,25 @@ function paintFrame() {
     hctx.fillRect(0, 0, VIEW_W, VIEW_H);
   }
   drawHud(hctx, state);
+  drawDebugOverlays(hctx, state, {
+    ...debugFlags,
+    simTick: host.clock.tick,
+    fpsValue: fpsSmoothed,
+  });
 }
 
 function frameLoop(now: number) {
-  const dt = Math.min(0.05, (now - lastT) / 1000);
+  const wallDt = Math.min(0.05, (now - lastT) / 1000);
   lastT = now;
-  rt.harnessClock += dt * 1000;
+  fpsSmoothed = fpsSmoothed * 0.9 + (1 / wallDt) * 0.1;
   syncInput();
 
-  const wasInteract = rt.input.interact;
-  const wasPhoto = rt.input.photo;
-  const wasMap = rt.input.mapToggle;
-
-  updateGame(rt, dt, gs.pushPlayer);
-  gs.syncFromState(rt.state);
-
-  if (wasInteract && !rt.input.interact) rt.input.interact = false;
-  if (wasPhoto && !rt.input.photo) rt.input.photo = false;
-  if (wasMap && !rt.input.mapToggle) rt.input.mapToggle = false;
+  simAccumulator += wallDt;
+  while (simAccumulator >= SIM_DT) {
+    host.tickOnce();
+    simAccumulator -= SIM_DT;
+  }
+  gs.syncFromState(host.rt.state);
 
   renderAndPaint();
   requestAnimationFrame(frameLoop);
@@ -174,13 +180,22 @@ requestAnimationFrame(frameLoop);
 declare global {
   interface Window {
     __sfdoom: import('./debug/sfdoomHarness.ts').SfDoomApi;
+    __sfdoomEvents?: import('./events/catalog.ts').SimEvent[];
   }
 }
 
-window.__sfdoom = installSfDoomHarness(rt, gs, renderAndPaint, {
+const api = installSfDoomHarness(host, gs, renderAndPaint, {
   hudCanvas,
   frame,
   dismissStart: dismissStartOverlay,
 });
+window.__sfdoom = api;
+
+if (bootScenario) {
+  queueMicrotask(() => {
+    const result = api.load(bootScenario);
+    if (!result.pass) console.warn('[sfdoom] scenario failed', result);
+  });
+}
 
 export {};

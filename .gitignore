@@ -4,5 +4,6 @@ dist/
 *.log
 playwright-report/
 playwright-artifacts/
+out/
 test-results/
 /opt/cursor/artifacts/playwright-*
