@@ -143,6 +143,107 @@ export class SimHost {
     Object.assign(this.rt.input, partial);
   }
 
+  /** Assert last movement/turn input block moved along expected camera axis (for movement_axes scenario). */
+  assertInputAxes(input: Pick<GameInput, 'moveF' | 'moveS' | 'turn'>, start: { px: number; pz: number; angle: number }) {
+    const st = this.rt.state;
+  const dx = st.px - start.px;
+  const dz = st.pz - start.pz;
+  const da = normalizeAngle(st.angle - start.angle);
+  const yaw = start.angle;
+  const minMove = 0.35;
+
+    const along = (wx: number, wz: number) => dx * wx + dz * wz;
+
+    if (input.turn > 0.5) {
+      if (da < -0.12) {
+        emit(
+          this.ev({
+            type: 'turn_axis_ok',
+            direction: 'right',
+            deltaYaw: Number(da.toFixed(4)),
+          }),
+        );
+      } else {
+        emit(
+          this.ev({
+            type: 'turn_axis_fail',
+            direction: 'right',
+            deltaYaw: Number(da.toFixed(4)),
+            reason: 'expected negative deltaYaw (turn right)',
+          }),
+        );
+      }
+      return;
+    }
+    if (input.turn < -0.5) {
+      if (da > 0.12) {
+        emit(
+          this.ev({
+            type: 'turn_axis_ok',
+            direction: 'left',
+            deltaYaw: Number(da.toFixed(4)),
+          }),
+        );
+      } else {
+        emit(
+          this.ev({
+            type: 'turn_axis_fail',
+            direction: 'left',
+            deltaYaw: Number(da.toFixed(4)),
+            reason: 'expected positive deltaYaw (turn left)',
+          }),
+        );
+      }
+      return;
+    }
+
+    const fx = Math.cos(yaw);
+    const fz = Math.sin(yaw);
+    const rx = fz;
+    const rz = -fx;
+
+    type MoveAxis = 'forward' | 'back' | 'strafe_right' | 'strafe_left';
+    let axis: MoveAxis | null = null;
+    let expected = 0;
+    if (input.moveF > 0.5) {
+      axis = 'forward';
+      expected = along(fx, fz);
+    } else if (input.moveF < -0.5) {
+      axis = 'back';
+      expected = along(-fx, -fz);
+    } else if (input.moveS > 0.5) {
+      axis = 'strafe_right';
+      expected = along(rx, rz);
+    } else if (input.moveS < -0.5) {
+      axis = 'strafe_left';
+      expected = along(-rx, -rz);
+    }
+    if (!axis) return;
+
+    if (expected >= minMove) {
+      emit(
+        this.ev({
+          type: 'move_axis_ok',
+          axis,
+          dx: Number(dx.toFixed(3)),
+          dz: Number(dz.toFixed(3)),
+          yaw: Number(yaw.toFixed(4)),
+        }),
+      );
+    } else {
+      emit(
+        this.ev({
+          type: 'move_axis_fail',
+          axis,
+          dx: Number(dx.toFixed(3)),
+          dz: Number(dz.toFixed(3)),
+          yaw: Number(yaw.toFixed(4)),
+          reason: `expected movement >= ${minMove}m along ${axis}`,
+        }),
+      );
+    }
+  }
+
   action(name: 'interact' | 'photo' | 'toggleMap') {
     if (name === 'interact') this.rt.input.interact = true;
     if (name === 'photo') this.rt.input.photo = true;
@@ -247,7 +348,8 @@ export class SimHost {
     const next = getWaypoint(plan.path[plan.index]);
     const desired = Math.atan2(next.z - st.pz, next.x - st.px);
     const diff = normalizeAngle(desired - st.angle);
-    this.rt.input.turn = Math.max(-1, Math.min(1, diff * 3));
+    // Positive turn input = rotate right; angle -= turn * speed.
+    this.rt.input.turn = Math.max(-1, Math.min(1, -diff * 3));
     this.rt.input.moveF = Math.abs(diff) < 0.75 ? 1 : 0.2;
   }
 
