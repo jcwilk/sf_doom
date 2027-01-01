@@ -12,7 +12,8 @@
     "capture": "npm run build && tsx tools/capture.ts",
     "map": "tsx tools/map.ts",
     "ci": "npm run build && npm run scenario -- all --headless",
-    "playtest": "npm run ci && playwright test tests/render-smoke.spec.ts",
+    "perf": "npm run build && tsx tools/perf-runner.ts",
+    "playtest": "npm run ci && playwright test tests/render-smoke.spec.ts tests/render-resolution.spec.ts tests/render-geometry-guard.spec.ts",
     "playtest:full": "npm run build && playwright test",
     "playtest:headed": "playwright test --headed"
   },

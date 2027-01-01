@@ -46,7 +46,11 @@ let fpsSmoothed = 60;
 
 function resize() {
   applyFrameSize(frame, hudCanvas, window.innerWidth, window.innerHeight);
-  gs.engine.setHardwareScalingLevel(1);
+  const clientW = Math.max(1, gameCanvas.clientWidth);
+  const clientH = Math.max(1, gameCanvas.clientHeight);
+  // CSS scales the canvas up; render at DR-style internal resolution via hardware scaling.
+  const scale = Math.max(clientW / VIEW_W, clientH / VIEW_H);
+  gs.engine.setHardwareScalingLevel(scale);
   gs.engine.resize();
 }
 
@@ -138,6 +142,8 @@ function clamp(v: number, lo: number, hi: number) {
 }
 
 export function renderAndPaint() {
+  gs.drawCounter.resetFrame();
+  gs.syncFromState(host.rt.state);
   gs.scene.render();
   quantizedView = gameCanvas;
   paintFrame();
@@ -173,8 +179,6 @@ function frameLoop(now: number) {
       host.tickOnce();
       simAccumulator -= SIM_DT;
     }
-    gs.syncFromState(host.rt.state);
-
     renderAndPaint();
   }
   requestAnimationFrame(frameLoop);

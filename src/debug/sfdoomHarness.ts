@@ -100,6 +100,18 @@ export interface SfDoomApi {
   };
   getMessageLayout: () => { fits: boolean; lines: string[]; message: string };
   sampleHudPixel: (x: number, y: number) => [number, number, number, number];
+  getRenderProbe: () => import('../babylon/scene.ts').RenderProbe;
+  sampleRenderFrames: (n: number) => import('../babylon/scene.ts').RenderProbe[];
+  geometryProbeAt: (
+    pose: { x: number; z: number; yaw: number; layer?: import('../level/layers.ts').LevelLayer },
+    samples: Array<{ nx: number; ny: number }>,
+  ) => {
+    visibleLitMeshes: number;
+    portalMeshVisible: boolean;
+    minRgbSum: number;
+    renderWidth: number;
+    renderHeight: number;
+  };
   host: SimHost;
 }
 
@@ -123,7 +135,6 @@ export function installSfDoomHarness(
   },
 ): SfDoomApi {
   const syncRender = () => {
-    gs.syncFromState(host.rt.state);
     renderAndPaint();
   };
 
@@ -188,7 +199,7 @@ export function installSfDoomHarness(
       const errors: string[] = [];
       for (const step of def.steps) {
         if (ticksRun.n >= maxTicks) break;
-        const err = executeScenarioStep(host, step, maxTicks, ticksRun);
+        const err = executeScenarioStep(host, step, maxTicks, ticksRun, syncRender);
         if (err) errors.push(err);
       }
       syncRender();
@@ -363,6 +374,57 @@ export function installSfDoomHarness(
       ctx.font = hudMessageFont();
       const laid = layoutMessageLines((t) => ctx.measureText(t).width, message, MESSAGE_BAR_W);
       return { fits: laid.fits, lines: laid.lines, message };
+    },
+    getRenderProbe() {
+      return gs.readRenderProbe(host.rt.state);
+    },
+    sampleRenderFrames(n: number) {
+      const out: import('../babylon/scene.ts').RenderProbe[] = [];
+      for (let i = 0; i < n; i++) {
+        syncRender();
+        out.push(gs.readRenderProbe(host.rt.state));
+      }
+      return out;
+    },
+    geometryProbeAt(pose, samples) {
+      host.teleportAreaOrPos({
+        x: pose.x,
+        z: pose.z,
+        yaw: pose.yaw,
+        layer: pose.layer ?? 'street',
+      });
+      syncRender();
+      const glCanvas = document.getElementById('game') as HTMLCanvasElement | null;
+      const state = host.rt.state;
+      const visibleLitMeshes = gs.countVisibleLitMeshes(state);
+      const portalMeshVisible = gs.scene.meshes.some(
+        (m) => m.name.includes('wm_') && m.isEnabled() && m.isVisible,
+      );
+      let minRgbSum = Infinity;
+      if (glCanvas) {
+        const tmp = document.createElement('canvas');
+        const w = glCanvas.width;
+        const h = glCanvas.height;
+        tmp.width = w;
+        tmp.height = h;
+        const ctx = tmp.getContext('2d')!;
+        ctx.drawImage(glCanvas, 0, 0);
+        const data = ctx.getImageData(0, 0, w, h).data;
+        for (const s of samples) {
+          const px = Math.min(w - 1, Math.max(0, Math.round(s.nx * (w - 1))));
+          const py = Math.min(h - 1, Math.max(0, Math.round(s.ny * (h - 1))));
+          const idx = (py * w + px) * 4;
+          minRgbSum = Math.min(minRgbSum, data[idx]! + data[idx + 1]! + data[idx + 2]!);
+        }
+      }
+      const probe = gs.readRenderProbe(state);
+      return {
+        visibleLitMeshes,
+        portalMeshVisible,
+        minRgbSum,
+        renderWidth: probe.renderWidth,
+        renderHeight: probe.renderHeight,
+      };
     },
   };
 }
