@@ -10,6 +10,14 @@ export default defineConfig({
     baseURL: 'http://127.0.0.1:4173/sf_doom/',
     trace: 'off',
     video: 'retain-on-failure',
+    launchOptions: {
+      args: [
+        '--use-gl=angle',
+        '--use-angle=swiftshader',
+        '--enable-unsafe-swiftshader',
+        '--ignore-gpu-blocklist',
+      ],
+    },
   },
   outputDir: `${artifactRoot}/test-results`,
   webServer: {

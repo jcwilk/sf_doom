@@ -29,6 +29,24 @@ import type { LevelMeshMeta } from '../level/buildMeshes.ts';
 import { isLevelMeshVisible, isLevelPropVisible } from '../level/visibility.ts';
 import { getActiveLevel, isTestboxLevel } from '../../levels/registry.ts';
 import { sampleFloorY } from '../level/query.ts';
+import { installDrawCallCounter, type DrawCallCounter } from '../render/drawCallCounter.ts';
+import type { MeshMergeStats } from '../level/mergeStaticMeshes.ts';
+
+export interface FramePerf {
+  fps: number;
+  frameMs: number;
+  drawCalls: number;
+  activeMeshes: number;
+  totalVertices: number;
+  renderWidth: number;
+  renderHeight: number;
+}
+
+export interface RenderProbe extends FramePerf {
+  canvasWidth: number;
+  canvasHeight: number;
+  visibleLitMeshes: number;
+}
 
 export interface GameScene {
   engine: Engine;
@@ -38,7 +56,13 @@ export interface GameScene {
   zombieMeshes: Mesh[];
   zombieFrames: Texture[];
   clipperMesh: Mesh | null;
+  meshMergeStats: MeshMergeStats;
+  drawCounter: DrawCallCounter;
   syncFromState: (state: GameState) => void;
+  renderFrame: (state: GameState) => FramePerf;
+  readRenderProbe: (state: GameState) => RenderProbe;
+  readFramePerf: () => FramePerf;
+  countVisibleLitMeshes: (state: GameState) => number;
   pushPlayer: (px: number, pz: number, nx: number, nz: number) => { x: number; z: number };
   applyPlayPal: (rgb: Uint8Array) => void;
 }
@@ -115,8 +139,26 @@ export function createGameScene(canvas: HTMLCanvasElement): GameScene {
     preserveDrawingBuffer: true,
     stencil: false,
     antialias: false,
+    adaptToDeviceRatio: false,
   });
   engine.setHardwareScalingLevel(1);
+  const gl =
+    canvas.getContext('webgl2', { preserveDrawingBuffer: true }) ??
+    canvas.getContext('webgl', { preserveDrawingBuffer: true });
+  let stubFrameDraws = 0;
+  const drawCounter: DrawCallCounter = gl
+    ? installDrawCallCounter(gl as WebGLRenderingContext)
+    : {
+        get frameDrawCalls() {
+          return stubFrameDraws;
+        },
+        get totalDrawCalls() {
+          return stubFrameDraws;
+        },
+        resetFrame() {
+          stubFrameDraws = 0;
+        },
+      };
 
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0.56, 0.6, 1.0, 1);
@@ -165,6 +207,53 @@ export function createGameScene(canvas: HTMLCanvasElement): GameScene {
   }
 
   let lastSkyPeriod = '';
+  let lastViewerSig = '';
+  let lastTodGlobal = -1;
+
+  function countVisibleLitMeshes(state: GameState) {
+    const inCar = state.mapId === 'bart-car' || state.layer === 'train';
+    let n = 0;
+    for (const mesh of world.litMeshes) {
+      const meta = mesh.metadata as Partial<LevelMeshMeta> | undefined;
+      if (isMeshVisible(meta, state, inCar) && mesh.isEnabled()) n++;
+    }
+    return n;
+  }
+
+  function readFramePerf(): FramePerf {
+    const activeList = scene.getActiveMeshes();
+    let totalVertices = 0;
+    for (let i = 0; i < activeList.length; i++) {
+      totalVertices += activeList.data[i]!.getTotalVertices();
+    }
+    const fps = engine.getFps();
+    const frameMs = engine.getDeltaTime() || (fps > 0 ? 1000 / fps : 0);
+    return {
+      fps,
+      frameMs,
+      drawCalls: drawCounter.frameDrawCalls,
+      activeMeshes: activeList.length,
+      totalVertices,
+      renderWidth: engine.getRenderWidth(),
+      renderHeight: engine.getRenderHeight(),
+    };
+  }
+
+  function readRenderProbe(state: GameState): RenderProbe {
+    return {
+      ...readFramePerf(),
+      canvasWidth: canvas.width,
+      canvasHeight: canvas.height,
+      visibleLitMeshes: countVisibleLitMeshes(state),
+    };
+  }
+
+  function renderFrame(state: GameState): FramePerf {
+    drawCounter.resetFrame();
+    syncFromState(state);
+    scene.render();
+    return readFramePerf();
+  }
 
   function syncFromState(state: GameState) {
     const tod = todLighting(state.timeOfDay);
@@ -192,17 +281,33 @@ export function createGameScene(canvas: HTMLCanvasElement): GameScene {
     aimHorizontal(px, py, pz, state.angle);
 
     const playerSector = inCar ? 'train' : sectorAt(px, pz);
+    const viewerSig = `${state.layer}:${inCar ? 1 : 0}:${Math.floor(px * 2)}:${Math.floor(pz * 2)}`;
+    const lightingStale = Math.abs(tod.global - lastTodGlobal) > 0.002;
+    const visibilityStale = viewerSig !== lastViewerSig;
 
-    // Layer-scoped visibility (with seamless portal overlap) + smooth AABB-distance lighting.
     for (const mesh of world.litMeshes) {
       const meta = mesh.metadata as Partial<LevelMeshMeta> | undefined;
-      const visible = isMeshVisible(meta, state, inCar);
-      mesh.isVisible = visible;
-      if (!visible || !mesh.material) continue;
+      if (visibilityStale) {
+        mesh.isVisible = isMeshVisible(meta, state, inCar);
+      }
+      if (!mesh.isVisible || !mesh.material) continue;
+      if (!lightingStale && !visibilityStale) continue;
       const sector = meta?.sector ?? playerSector;
       const dist = meshDistanceXZ(mesh, px, pz);
-      applySectorLightDist(dist, mesh.material as StandardMaterial, sector, tod.global, meta?.sectorLight ?? 1);
+      const mat = mesh.material as StandardMaterial;
+      const band = distanceLightBand(dist);
+      const underground =
+        sector === 'concourse' || sector === 'platform' || sector === 'tunnel' || sector === 'train';
+      const envMul = underground ? 0.98 : tod.global;
+      const level = SECTOR_BRIGHTNESS[sector] * (meta?.sectorLight ?? 1) * band * envMul;
+      const brightKey = Math.round(level * 128);
+      const metaAny = mat.metadata as { brightKey?: number } | undefined;
+      if (metaAny?.brightKey === brightKey) continue;
+      mat.metadata = { ...(mat.metadata ?? {}), brightKey };
+      applySectorLightDist(dist, mat, sector, tod.global, meta?.sectorLight ?? 1);
     }
+    if (visibilityStale) lastViewerSig = viewerSig;
+    if (lightingStale) lastTodGlobal = tod.global;
 
     const [zw, zh] = SPRITE_SIZES.zombie_a;
     while (zombieMeshes.length < state.zombies.length) {
@@ -255,7 +360,13 @@ export function createGameScene(canvas: HTMLCanvasElement): GameScene {
     zombieMeshes,
     zombieFrames,
     clipperMesh,
+    meshMergeStats: world.meshMergeStats,
+    drawCounter,
     syncFromState,
+    renderFrame,
+    readRenderProbe,
+    readFramePerf,
+    countVisibleLitMeshes,
     pushPlayer,
     applyPlayPal,
   };
