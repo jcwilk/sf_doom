@@ -1,5 +1,6 @@
 import { VIEW_W, VIEW_H, STATUS_H, FRAME_H } from '../engine/constants.ts';
 import { MESSAGE_BAR_H, MESSAGE_BAR_W, MESSAGE_BAR_X, MESSAGE_BAR_Y } from '../layout/viewOverlays.ts';
+import { hudMessageFont, layoutMessageLines, messageLineHeight } from '../layout/messageLayout.ts';
 import type { GameState } from '../game/gameState.ts';
 import { currentMap, skyForTime } from '../game/gameState.ts';
 
@@ -44,11 +45,17 @@ export function drawHud(ctx: CanvasRenderingContext2D, state: GameState) {
     ctx.fillStyle = 'rgba(0,0,0,0.65)';
     ctx.fillRect(MESSAGE_BAR_X, MESSAGE_BAR_Y, MESSAGE_BAR_W, MESSAGE_BAR_H);
     ctx.fillStyle = '#ff6';
+    ctx.font = hudMessageFont();
+    const { lines } = layoutMessageLines((t) => ctx.measureText(t).width, state.message, MESSAGE_BAR_W);
     ctx.save();
     ctx.beginPath();
     ctx.rect(MESSAGE_BAR_X, MESSAGE_BAR_Y, MESSAGE_BAR_W, MESSAGE_BAR_H);
     ctx.clip();
-    ctx.fillText(state.message.slice(0, 70), MESSAGE_BAR_X + 6, VIEW_H - 16);
+    const lh = messageLineHeight();
+    const baseY = MESSAGE_BAR_Y + lh + 2;
+    for (let i = 0; i < lines.length; i++) {
+      ctx.fillText(lines[i], MESSAGE_BAR_X + 6, baseY + i * lh);
+    }
     ctx.restore();
   }
 }

@@ -74,10 +74,16 @@ window.addEventListener('keyup', (e) => {
   if (e.key === 'ArrowRight') keys.delete('arrowright');
 });
 
-function syncKeys() {
-  rt.input.moveF = (keys.has('w') ? 1 : 0) + (keys.has('s') ? -1 : 0);
-  rt.input.moveS = (keys.has('d') ? 1 : 0) + (keys.has('a') ? -1 : 0);
-  rt.input.turn = (keys.has('arrowright') ? 1 : 0) + (keys.has('arrowleft') ? -1 : 0);
+let touchMoveF = 0;
+let touchTurn = 0;
+
+function syncInput() {
+  const keyMoveF = (keys.has('w') ? 1 : 0) + (keys.has('s') ? -1 : 0);
+  const keyMoveS = (keys.has('d') ? 1 : 0) + (keys.has('a') ? -1 : 0);
+  const keyTurn = (keys.has('arrowright') ? 1 : 0) + (keys.has('arrowleft') ? -1 : 0);
+  rt.input.moveF = clamp(keyMoveF + touchMoveF, -1, 1);
+  rt.input.moveS = clamp(keyMoveS, -1, 1);
+  rt.input.turn = clamp(keyTurn + touchTurn, -1, 1);
 }
 
 const inputSurface = hudCanvas;
@@ -116,8 +122,8 @@ inputSurface.addEventListener(
       if (t.identifier === touchId) {
         const dx = t.clientX - touchStart.x;
         const dy = t.clientY - touchStart.y;
-        rt.input.moveF = clamp(dy / -60, -1, 1);
-        rt.input.turn = clamp(dx / 80, -1, 1);
+        touchMoveF = clamp(dy / -60, -1, 1);
+        touchTurn = clamp(dx / 80, -1, 1);
         e.preventDefault();
       }
     }
@@ -126,8 +132,8 @@ inputSurface.addEventListener(
 );
 inputSurface.addEventListener('touchend', () => {
   touchId = null;
-  rt.input.moveF = 0;
-  rt.input.turn = 0;
+  touchMoveF = 0;
+  touchTurn = 0;
 });
 
 function clamp(v: number, lo: number, hi: number) {
@@ -191,7 +197,7 @@ function frameLoop(now: number) {
   const dt = Math.min(0.05, (now - lastT) / 1000);
   lastT = now;
   setHarnessClock(0);
-  syncKeys();
+  syncInput();
 
   const pulseInteract = rt.input.interact;
   const pulsePhoto = rt.input.photo;

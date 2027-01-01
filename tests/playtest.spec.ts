@@ -13,12 +13,13 @@ async function withViewport(
   browser: Browser,
   viewportId: string,
   fn: (page: import('@playwright/test').Page) => Promise<void>,
+  opts?: { forceTouch?: boolean },
 ) {
   const vp = VIEWPORTS.find((v) => v.id === viewportId)!;
   const context = await browser.newContext({
     viewport: { width: vp.width, height: vp.height },
     deviceScaleFactor: vp.deviceScaleFactor,
-    hasTouch: vp.id.startsWith('mobile'),
+    hasTouch: vp.id.startsWith('mobile') || opts?.forceTouch === true,
   });
   if (vp.deviceScaleFactor === 1) {
     await context.addInitScript(() => {
@@ -40,7 +41,10 @@ test.afterAll(() => {
 
 for (const { scenario, viewport } of allRuns()) {
   test(`${viewport.id} · ${scenario.id}`, async ({ browser }) => {
-    await withViewport(browser, viewport.id, async (page) => {
+    await withViewport(
+      browser,
+      viewport.id,
+      async (page) => {
       const run = await runScenario(page, scenario, viewport.id);
       results.push(run);
       if (run.layoutErrors?.length) {
@@ -50,7 +54,9 @@ for (const { scenario, viewport } of allRuns()) {
         expect(run.error, run.error).toBeUndefined();
       }
       expect(run.missingEvents, `missing: ${run.missingEvents.join(', ')}`).toEqual([]);
-    });
+      },
+      { forceTouch: scenario.id === 'touch-drag' },
+    );
   });
 }
 

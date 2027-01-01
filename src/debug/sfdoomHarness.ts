@@ -16,9 +16,11 @@ import { VIEW_W, VIEW_H, STATUS_H, FRAME_H } from '../engine/constants.ts';
 import {
   activePhoneRect,
   messageBarRect,
+  MESSAGE_BAR_W,
   rectsIntersect,
   type Rect,
 } from '../layout/viewOverlays.ts';
+import { layoutMessageLines, hudMessageFont } from '../layout/messageLayout.ts';
 
 export interface SfDoomPublicState {
   mapId: string;
@@ -67,9 +69,11 @@ export interface SfDoomApi {
   action: (name: 'interact' | 'photo' | 'toggleMap') => void;
   setInput: (partial: Partial<GameRuntime['input']>) => void;
   setAngle: (rad: number) => void;
+  setMessage: (text: string, seconds?: number) => void;
   waitForEvent: (event: GameEventName, timeoutMs?: number) => Promise<boolean>;
   getLayoutMetrics: () => LayoutMetrics;
   getOverlayLayout: () => { message: Rect; phone: Rect; intersects: boolean };
+  getMessageLayout: () => { fits: boolean; lines: string[]; message: string };
   sampleHudPixel: (x: number, y: number) => [number, number, number, number];
 }
 
@@ -157,6 +161,11 @@ export function installSfDoomHarness(
     setAngle(rad: number) {
       rt.state.angle = rad;
     },
+    setMessage(text: string, seconds = 4) {
+      rt.state.message = text;
+      rt.state.messageUntil = seconds;
+      onTick?.();
+    },
     waitForEvent(event, timeoutMs = 5000) {
       if (getEvents().includes(event)) return Promise.resolve(true);
       return new Promise((resolve) => {
@@ -217,6 +226,17 @@ export function installSfDoomHarness(
       const message = messageBarRect();
       const phone = activePhoneRect(rt.state.phoneRaised);
       return { message, phone, intersects: rectsIntersect(message, phone) };
+    },
+    getMessageLayout() {
+      const message = rt.state.message;
+      if (!dom?.hudCanvas) {
+        return { fits: true, lines: [], message };
+      }
+      const ctx = dom.hudCanvas.getContext('2d');
+      if (!ctx) return { fits: true, lines: [], message };
+      ctx.font = hudMessageFont();
+      const laid = layoutMessageLines((t) => ctx.measureText(t).width, message, MESSAGE_BAR_W);
+      return { fits: laid.fits, lines: laid.lines, message };
     },
   };
 

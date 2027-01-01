@@ -242,7 +242,7 @@ function tryInteract(state: GameState) {
       state.trainProgress = 0;
       state.trainArrived = false;
       emit('train.boarded');
-      showMessage(state, 'On BART toward 24th St… walk the car or wait for arrival.', 4);
+      showMessage(state, 'On BART to 24th St. Walk the car or wait for arrival.', 4);
       return;
     }
     pickupCollectibles(state);

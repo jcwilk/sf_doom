@@ -20,8 +20,10 @@ function rectWalls(
 export function map16thPlaza(): GameMap {
   const walls = [
     ...rectWalls(0, 0, 24, 24, 3, 0),
-    { x1: 6, y1: 10, x2: 18, y2: 10, texture: 3, sectorFront: 0, sectorBack: 1 },
-    { x1: 18, y1: 10, x2: 18, y2: 18, texture: 3, sectorFront: 0, sectorBack: 1 },
+    { x1: 6, y1: 10, x2: 14.5, y2: 10, texture: 3, sectorFront: 0, sectorBack: 1 },
+    { x1: 16.5, y1: 10, x2: 18, y2: 10, texture: 3, sectorFront: 0, sectorBack: 1 },
+    { x1: 18, y1: 10, x2: 18, y2: 11.3, texture: 3, sectorFront: 0, sectorBack: 1 },
+    { x1: 18, y1: 13.8, x2: 18, y2: 18, texture: 3, sectorFront: 0, sectorBack: 1 },
     { x1: 18, y1: 18, x2: 6, y2: 18, texture: 3, sectorFront: 0, sectorBack: 1 },
     { x1: 6, y1: 18, x2: 6, y2: 10, texture: 3, sectorFront: 0, sectorBack: 1 },
     { x1: 20, y1: 4, x2: 23, y2: 4, texture: 4, sectorFront: 0, sectorBack: -1 },

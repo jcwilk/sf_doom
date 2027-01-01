@@ -10,6 +10,7 @@ export const layoutSanity: ScenarioDef = {
     { type: 'dismissStart' },
     { type: 'assertLayout' },
     { type: 'assertMessagePhoneNoOverlap' },
+    { type: 'assertMessageFitsBar' },
     { type: 'screenshot', name: 'post-start' },
     { type: 'assertMapOpaque' },
     { type: 'screenshot', name: 'transit-map' },

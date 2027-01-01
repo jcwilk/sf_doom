@@ -4,6 +4,7 @@ import * as path from 'path';
 import type { GameEventName, ScenarioDef, ScenarioRunResult } from './types.ts';
 import { playtestArtifactRoot } from './paths.ts';
 import {
+  assertMessageFitsBar,
   assertMessagePhoneNoOverlap,
   assertTransitMapOpaque,
   assertViewportLayout,
@@ -113,6 +114,11 @@ export async function runScenario(
           if (!overlap.ok) layoutErrors.push(...overlap.errors);
           break;
         }
+        case 'assertMessageFitsBar': {
+          const fit = await assertMessageFitsBar(page);
+          if (!fit.ok) layoutErrors.push(...fit.errors);
+          break;
+        }
         case 'assertMapOpaque': {
           const map = await assertTransitMapOpaque(page);
           if (!map.ok) layoutErrors.push(...map.errors);
@@ -142,45 +148,26 @@ export async function runScenario(
           const cy = box.y + box.height * 0.55;
           const endX = cx + (step.dx ?? 0);
           const endY = cy + step.dy;
-          await page.evaluate(
-            async ({ cx, cy, endX, endY }) => {
-              const el = document.getElementById('hud');
-              if (!el) throw new Error('no hud');
-              const mk = (x: number, y: number) => {
-                const t = new Touch({ identifier: 1, target: el, clientX: x, clientY: y });
-                return t;
-              };
-              el.dispatchEvent(
-                new TouchEvent('touchstart', {
-                  bubbles: true,
-                  cancelable: true,
-                  touches: [mk(cx, cy)],
-                }),
-              );
-              for (let i = 1; i <= 12; i++) {
-                const f = i / 12;
-                const x = cx + (endX - cx) * f;
-                const y = cy + (endY - cy) * f;
-                el.dispatchEvent(
-                  new TouchEvent('touchmove', {
-                    bubbles: true,
-                    cancelable: true,
-                    touches: [mk(x, y)],
-                  }),
-                );
-                for (let t = 0; t < 4; t++) window.__sfdoom.tick(0.05);
-                await new Promise((r) => setTimeout(r, 8));
-              }
-              el.dispatchEvent(
-                new TouchEvent('touchend', {
-                  bubbles: true,
-                  cancelable: true,
-                  touches: [],
-                }),
-              );
-            },
-            { cx, cy, endX, endY },
-          );
+          const cdp = await page.context().newCDPSession(page);
+          const pt = (x: number, y: number) => ({ x: Math.round(x), y: Math.round(y) });
+          await cdp.send('Input.dispatchTouchEvent', {
+            type: 'touchStart',
+            touchPoints: [pt(cx, cy)],
+          });
+          const frames = step.frames ?? 18;
+          for (let i = 1; i <= frames; i++) {
+            const f = i / frames;
+            await cdp.send('Input.dispatchTouchEvent', {
+              type: 'touchMove',
+              touchPoints: [pt(cx + (endX - cx) * f, cy + (endY - cy) * f)],
+            });
+            await page.waitForTimeout(step.frameMs ?? 45);
+          }
+          await cdp.send('Input.dispatchTouchEvent', {
+            type: 'touchEnd',
+            touchPoints: [],
+          });
+          await page.waitForTimeout(120);
           break;
         }
         case 'approach': {

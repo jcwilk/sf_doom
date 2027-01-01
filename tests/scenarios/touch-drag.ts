@@ -3,7 +3,7 @@ import type { ScenarioDef } from '../harness/types.ts';
 export const touchDrag: ScenarioDef = {
   id: 'touch-drag',
   title: 'Touch drag moves player on visible canvas',
-  viewports: ['mobile-412'],
+  viewports: ['mobile-412', 'desktop'],
   expectEvents: ['mission.started'],
   steps: [
     { type: 'reset', seed: 7 },

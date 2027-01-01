@@ -34,10 +34,11 @@ export type ScenarioStep =
   | { type: 'dismissStart' }
   | { type: 'assertLayout' }
   | { type: 'assertMessagePhoneNoOverlap' }
+  | { type: 'assertMessageFitsBar' }
   | { type: 'assertMapOpaque' }
   | { type: 'setAngle'; angle: number }
   | { type: 'assertEventAbsent'; event: GameEventName }
-  | { type: 'touchDrag'; dy: number; dx?: number }
+  | { type: 'touchDrag'; dy: number; dx?: number; frames?: number; frameMs?: number }
   | { type: 'assertMoved'; minDist: number }
   | { type: 'approach'; x: number; y: number; maxSteps?: number; within?: number };
 

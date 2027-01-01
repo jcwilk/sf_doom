@@ -13,8 +13,8 @@ export const HAND_PHONE_X = Math.floor(VIEW_W * 0.66);
 export const HAND_PHONE_Y = VIEW_H - HAND_PHONE_H - 6;
 
 export const MESSAGE_BAR_X = 8;
-export const MESSAGE_BAR_Y = VIEW_H - 36;
-export const MESSAGE_BAR_H = 28;
+export const MESSAGE_BAR_Y = VIEW_H - 46;
+export const MESSAGE_BAR_H = 40;
 /** Stops before the hand/phone column (gap ≥ 10px). */
 export const MESSAGE_BAR_W = HAND_PHONE_X - MESSAGE_BAR_X - 10;
 

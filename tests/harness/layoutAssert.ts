@@ -30,6 +30,23 @@ export async function assertViewportLayout(page: Page): Promise<LayoutAssertResu
   return { ok: errors.length === 0, errors };
 }
 
+const TRAIN_BOARDING_MESSAGE = 'On BART to 24th St. Walk the car or wait for arrival.';
+
+export async function assertMessageFitsBar(page: Page): Promise<LayoutAssertResult> {
+  const errors: string[] = [];
+  await page.evaluate((msg) => {
+    window.__sfdoom.teleport('bart-car', 7, 2, 0);
+    window.__sfdoom.setMessage(msg, 6);
+  }, TRAIN_BOARDING_MESSAGE);
+  const layout = await page.evaluate(() => window.__sfdoom.getMessageLayout());
+  if (!layout.fits) {
+    errors.push(
+      `message does not fit bar (${JSON.stringify(layout.lines)} vs "${layout.message}")`,
+    );
+  }
+  return { ok: errors.length === 0, errors };
+}
+
 export async function assertMessagePhoneNoOverlap(page: Page): Promise<LayoutAssertResult> {
   const errors: string[] = [];
   await page.evaluate(() => {
