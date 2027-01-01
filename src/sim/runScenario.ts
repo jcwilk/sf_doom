@@ -11,6 +11,7 @@ export interface ScenarioResult {
   missingEvents: SimEventType[];
   forbiddenSeen: SimEventType[];
   stairClearance?: Record<string, number>;
+  visibilityOk?: string[];
   errors: string[];
 }
 
@@ -58,6 +59,21 @@ export function runScenarioHeadless(def: ScenarioDef): ScenarioResult {
     }
   }
 
+  const visEvents = events.filter(
+    (e): e is Extract<(typeof events)[number], { type: 'visibility_ok' }> =>
+      e.type === 'visibility_ok',
+  );
+  const visibilityOk = visEvents.length
+    ? [...new Set(visEvents.map((e) => e.target))]
+    : undefined;
+  if (def.id === 'pit_visibility') {
+    for (const reqTarget of ['ne_pit', 'sw_pit', 'platform_opening'] as const) {
+      if (!visibilityOk?.includes(reqTarget)) {
+        errors.push(`missing visibility_ok event for ${reqTarget}`);
+      }
+    }
+  }
+
   return {
     id: def.id,
     pass: missing.length === 0 && forbiddenSeen.length === 0 && errors.length === 0,
@@ -65,6 +81,7 @@ export function runScenarioHeadless(def: ScenarioDef): ScenarioResult {
     missingEvents: missing,
     forbiddenSeen,
     ...(stairClearance ? { stairClearance } : {}),
+    ...(visibilityOk ? { visibilityOk } : {}),
     errors,
   };
 }

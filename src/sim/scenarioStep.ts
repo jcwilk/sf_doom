@@ -13,7 +13,7 @@ export function executeScenarioStep(
       break;
     case 'teleport':
       if (step.area) host.teleportAreaOrPos(step.area);
-      else host.teleportXYZ(step.x ?? 0, step.z ?? 0, step.yaw ?? 0);
+      else host.teleportXYZ(step.x ?? 0, step.z ?? 0, step.yaw ?? 0, '16th-plaza', step.layer);
       break;
     case 'input':
       for (let i = 0; i < step.ticks; i++) {

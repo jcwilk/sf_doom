@@ -93,6 +93,8 @@
             "near_wall",
             "low_ceiling",
             "stair_clearance",
+            "culled_in_view",
+            "visibility_ok",
             "warning",
             "error"
           ]

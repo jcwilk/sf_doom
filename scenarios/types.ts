@@ -1,8 +1,9 @@
 import type { AreaName, SimEventType } from '../src/events/catalog.ts';
+import type { LevelLayer } from '../src/level/layers.ts';
 
 export type ScenarioCommand =
   | { cmd: 'setSeed'; seed: number }
-  | { cmd: 'teleport'; area?: AreaName; x?: number; z?: number; yaw?: number }
+  | { cmd: 'teleport'; area?: AreaName; x?: number; z?: number; yaw?: number; layer?: LevelLayer }
   | { cmd: 'input'; moveF?: number; moveS?: number; turn?: number; ticks: number }
   | { cmd: 'walkTo'; waypoint: string; maxTicks?: number }
   | { cmd: 'action'; name: 'interact' | 'photo' | 'toggleMap' }

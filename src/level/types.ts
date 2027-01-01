@@ -68,6 +68,9 @@ export interface LevelSectorDef {
   ceil: number;
   /** Optional linear sloped ceiling (soffit). Overrides flat `ceil` across the sector. */
   ceilSlope?: SectorCeilSlope;
+  /** Optional street/plaza roof deck covering a subterranean covered tunnel sector (e.g., plaza pavers at y=0.15). */
+  deckY?: number;
+  deckTex?: SurfaceId;
   sky?: boolean;
   floorTex: SurfaceId;
   ceilTex: SurfaceId;

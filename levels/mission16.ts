@@ -126,6 +126,8 @@ export function mission16Map(): BuiltLevel {
     layer: 'street',
     floorRot: Math.PI / 2,
     light: 0.85,
+    deckY: 0.15,
+    deckTex: 'plaza_paver',
     walls: [
       { edge: 0, middleTex: 'bart_entrance_wall', lowerTex: 'bart_entrance_wall', blocking: true },
       { edge: 2, middleTex: 'bart_entrance_wall', lowerTex: 'bart_entrance_wall', blocking: true },
@@ -244,6 +246,8 @@ export function mission16Map(): BuiltLevel {
       floorRot: Math.PI / 2,
       light: 0.96,
       ceilSlope: swCeilSlope,
+      deckY: 0.15,
+      deckTex: 'plaza_paver',
       walls: [
         { edge: 0, middleTex: 'station_wall_tile', lowerTex: 'station_wall_tile', blocking: true },
         { edge: 2, middleTex: 'station_wall_tile', lowerTex: 'station_wall_tile', blocking: true },
@@ -262,8 +266,8 @@ export function mission16Map(): BuiltLevel {
   // =========================================================================
 
   // Arrival hall directly joining sw_tunnel_5 at x=-15 (open west edge + matching -3.2 ceiling -> zero wall, zero pop!)
-  // Wide bright passage extending to x=+6 and opening directly north into the vaulted concourse.
-  A.rect('mezz_sw_entry', -15, -33, 6, -24, -8, -3.2, 'platform_floor', 'platform_ceiling', 'concourse', {
+  // Bright tiled passage extending to x=-2 and opening directly north into the vaulted concourse.
+  A.rect('mezz_sw_entry', -15, -33, -2, -24, -8, -3.2, 'platform_floor', 'platform_ceiling', 'concourse', {
     layer: 'mezz',
     light: 0.96,
     walls: [
@@ -272,7 +276,7 @@ export function mission16Map(): BuiltLevel {
       { edge: 3, openSky: true, blocking: false },
     ],
   });
-  A.rect('mezz_sw_hall', -14, -24, 6, -20, -8, -3.2, 'platform_floor', 'platform_ceiling', 'concourse', {
+  A.rect('mezz_sw_hall', -14, -24, -2, -20, -8, -3.2, 'platform_floor', 'platform_ceiling', 'concourse', {
     layer: 'mezz',
     light: 0.98,
     walls: [

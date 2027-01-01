@@ -41,11 +41,12 @@ export const mission16Journey: ScenarioDef = {
     'mission_updated',
     'stairs_step',
     'stair_clearance',
+    'visibility_ok',
     'fare_gate_passed',
     'boarded_train',
     'doors_closed',
     'ride_started',
     'ride_arrived',
   ],
-  forbidEvents: ['error', 'near_wall', 'low_ceiling'],
+  forbidEvents: ['error', 'near_wall', 'low_ceiling', 'culled_in_view'],
 };

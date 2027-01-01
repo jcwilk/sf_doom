@@ -3,6 +3,7 @@ import { ensureMission16Colliders } from '../world/level16.ts';
 import { getActiveLevel } from '../../levels/registry.ts';
 import { sampleCeilY, sampleFloorY } from '../level/query.ts';
 import { nearestBlockingWallDistance } from '../level/raycast.ts';
+import { isLevelMeshVisible, sectorVisibilityBounds } from '../level/visibility.ts';
 import type { LevelLayer } from '../level/layers.ts';
 import { createInitialState, type GameState } from '../game/state.ts';
 import type { GameRuntime, GameInput } from '../game/runtime.ts';
@@ -83,6 +84,7 @@ export class SimHost {
     this.platformStairMin = Infinity;
     this.platformStairSamples = 0;
     this.platformStairEmitted = false;
+    this.visibilityOkTargets.clear();
     setEventContext(this.clock.tick, this.clock.time);
     emit(this.ev({ type: 'mission_started' }));
     this.syncArea(this.rt.state);
@@ -183,6 +185,7 @@ export class SimHost {
     this.detectCollision(before, after);
     this.detectNearWall();
     this.detectCeilingClearance(before);
+    this.detectVisibility();
     this.detectStairs(after);
     this.syncArea(this.rt.state);
     this.detectMovement(after);
@@ -386,6 +389,138 @@ export class SimHost {
           layer: st.layer,
         }),
       );
+    }
+  }
+
+  private visibilityOkTargets = new Set<'ne_pit' | 'sw_pit' | 'platform_opening'>();
+
+  private detectVisibility() {
+    const st = this.rt.state;
+    if (st.mapId !== '16th-plaza') return;
+    const level = getActiveLevel();
+    const map = level.map;
+
+    const boxInView = (
+      minX: number,
+      maxX: number,
+      minZ: number,
+      maxZ: number,
+      maxDist: number,
+    ): boolean => {
+      const cx = Math.max(minX, Math.min(maxX, st.px));
+      const cz = Math.max(minZ, Math.min(maxZ, st.pz));
+      const dist = Math.hypot(cx - st.px, cz - st.pz);
+      if (dist > maxDist) return false;
+      const samples: Array<[number, number]> = [
+        [(minX + maxX) * 0.5, (minZ + maxZ) * 0.5],
+        [minX, minZ],
+        [maxX, minZ],
+        [minX, maxZ],
+        [maxX, maxZ],
+        [(minX + maxX) * 0.5, minZ],
+        [(minX + maxX) * 0.5, maxZ],
+        [minX, (minZ + maxZ) * 0.5],
+        [maxX, (minZ + maxZ) * 0.5],
+      ];
+      for (const [tx, tz] of samples) {
+        const d = Math.hypot(tx - st.px, tz - st.pz);
+        if (d < 0.25 || d > maxDist + 6) continue;
+        const ang = Math.atan2(tz - st.pz, tx - st.px);
+        if (Math.abs(normalizeAngle(ang - st.angle)) <= 0.65) return true;
+      }
+      return false;
+    };
+
+    const verifyTarget = (
+      target: 'ne_pit' | 'sw_pit' | 'platform_opening',
+      sectorIds: string[],
+      requireDeckIds: string[],
+    ) => {
+      let failed = false;
+      let checked = 0;
+      for (const id of sectorIds) {
+        const sec = map.sectors.find((s) => s.id === id);
+        if (!sec) continue;
+        checked++;
+        const bounds = sectorVisibilityBounds(map, sec);
+        if (!isLevelMeshVisible(bounds, st)) {
+          failed = true;
+          emit(
+            this.ev({
+              type: 'culled_in_view',
+              target,
+              mesh: id,
+              reason: 'layer_culled',
+              x: Number(st.px.toFixed(2)),
+              z: Number(st.pz.toFixed(2)),
+              yaw: Number(st.angle.toFixed(3)),
+              layer: st.layer,
+            }),
+          );
+        }
+      }
+      for (const id of requireDeckIds) {
+        const sec = map.sectors.find((s) => s.id === id);
+        if (!sec) continue;
+        checked++;
+        if (sec.deckY === undefined || !sec.deckTex) {
+          failed = true;
+          emit(
+            this.ev({
+              type: 'culled_in_view',
+              target,
+              mesh: `${id}_deck`,
+              reason: 'missing_plaza_roof_deck',
+              x: Number(st.px.toFixed(2)),
+              z: Number(st.pz.toFixed(2)),
+              yaw: Number(st.angle.toFixed(3)),
+              layer: st.layer,
+            }),
+          );
+        }
+      }
+      if (!failed && checked > 0 && !this.visibilityOkTargets.has(target)) {
+        this.visibilityOkTargets.add(target);
+        emit(
+          this.ev({
+            type: 'visibility_ok',
+            target,
+            checked,
+            x: Number(st.px.toFixed(2)),
+            z: Number(st.pz.toFixed(2)),
+            layer: st.layer,
+          }),
+        );
+      }
+    };
+
+    if (st.layer === 'street') {
+      if (boxInView(20, 33, 18, 27, 26)) {
+        verifyTarget(
+          'ne_pit',
+          ['ne_pit_0', 'ne_pit_2', 'ne_pit_5', 'ne_pit_mouth'],
+          ['ne_pit_mouth'],
+        );
+      }
+      if (boxInView(-33, -15, -33, -24, 28)) {
+        const swRequired = ['sw_pit_0', 'sw_pit_4', 'sw_pit_7', 'sw_tunnel_0', 'sw_tunnel_5'];
+        if (st.px >= -46 && st.px <= -8 && st.pz >= -44 && st.pz <= -8) {
+          swRequired.push('mezz_sw_entry');
+        }
+        verifyTarget(
+          'sw_pit',
+          swRequired,
+          ['sw_tunnel_0', 'sw_tunnel_2', 'sw_tunnel_5'],
+        );
+      }
+    } else if (st.layer === 'mezz') {
+      if (st.pz >= -21 && st.pz <= 6.0 && boxInView(-1.9, 1.9, -2.0, 8.0, 28)) {
+        verifyTarget(
+          'platform_opening',
+          ['plat_north_1', 'plat_edge_w', 'plat_edge_e', 'track_w', 'train_shell_s'],
+          [],
+        );
+      }
     }
   }
 

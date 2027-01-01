@@ -224,13 +224,14 @@ function buildHorizontalSurface(
   level: BuiltLevel,
   si: number,
   y: number,
-  surface: 'floor' | 'ceil',
+  surface: 'floor' | 'ceil' | 'deck',
 ) {
   const s = level.map.sectors[si]!;
   const tris = triangulateXZ(level, s.vertexIndices);
   if (!tris.length) return;
 
-  const tex = surface === 'floor' ? s.floorTex : s.ceilTex;
+  const tex =
+    surface === 'floor' ? s.floorTex : surface === 'deck' ? (s.deckTex ?? 'plaza_paver') : s.ceilTex;
   const wM = surfaceWorldWidth(tex);
   const hM = surfaceWorldHeight(tex);
   const rot = surface === 'floor' ? (s.floorRot ?? 0) : 0;
@@ -238,7 +239,7 @@ function buildHorizontalSurface(
   const sinR = rot ? Math.sin(rot) : 0;
 
   let nx = 0;
-  let ny = surface === 'floor' ? 1 : -1;
+  let ny = surface === 'ceil' ? -1 : 1;
   let nz = 0;
   let scaleX = 1;
   let scaleZ = 1;
@@ -286,9 +287,9 @@ function buildHorizontalSurface(
     if (v.z > maxZ) maxZ = v.z;
   }
 
-  // earcut outputs cross2D > 0 (normal +Y = floor). Reverse each triangle for ceilings (normal -Y).
+  // earcut outputs cross2D > 0 (normal +Y = floor/deck). Reverse each triangle for ceilings (normal -Y).
   const indices =
-    surface === 'floor'
+    surface !== 'ceil'
       ? tris
       : tris.reduce<number[]>((acc, _, i) => {
           if (i % 3 === 0) acc.push(tris[i]!, tris[i + 2]!, tris[i + 1]!);
@@ -304,10 +305,11 @@ function buildHorizontalSurface(
   vd.applyToMesh(mesh);
 
   const n = s.vertexIndices.length || 1;
-  const sector = attachMeta(mesh, s, sumX / n, sumY / n, sumZ / n, minX, maxX, minZ, maxZ);
+  const metaSec = surface === 'deck' ? { ...s, tag: 'plaza' as const, light: 1 } : s;
+  const sector = attachMeta(mesh, metaSec, sumX / n, sumY / n, sumZ / n, minX, maxX, minZ, maxZ);
   mesh.material = surfaceMaterial(scene, tex, sector, `${s.id}_${surface}_mat`, {
     doubleSided: false,
-    lightGroup: s.id,
+    lightGroup: surface === 'deck' ? `${s.id}_deck` : s.id,
   });
   lit.push(mesh);
 }
@@ -475,6 +477,9 @@ export function buildLevelMeshes(scene: Scene, level: BuiltLevel): LevelMeshes {
     const maxCeil = s.ceilSlope ? Math.max(s.ceilSlope.y0, s.ceilSlope.y1) : s.ceil;
     if (!s.sky && maxCeil > s.floor + 0.1) {
       buildHorizontalSurface(scene, litMeshes, level, si, s.ceil, 'ceil');
+    }
+    if (s.deckY !== undefined && s.deckTex) {
+      buildHorizontalSurface(scene, litMeshes, level, si, s.deckY, 'deck');
     }
   }
   let lineIdx = 0;

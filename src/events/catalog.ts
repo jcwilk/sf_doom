@@ -52,6 +52,24 @@ export type SimEvent =
       z: number;
       layer: string;
     })
+  | (SimEventBase & {
+      type: 'culled_in_view';
+      target: 'ne_pit' | 'sw_pit' | 'platform_opening';
+      mesh: string;
+      reason: string;
+      x: number;
+      z: number;
+      yaw: number;
+      layer: string;
+    })
+  | (SimEventBase & {
+      type: 'visibility_ok';
+      target: 'ne_pit' | 'sw_pit' | 'platform_opening';
+      checked: number;
+      x: number;
+      z: number;
+      layer: string;
+    })
   | (SimEventBase & { type: 'warning'; code: string; message: string })
   | (SimEventBase & { type: 'error'; code: string; message: string });
 
@@ -119,6 +137,8 @@ export const EVENT_JSON_SCHEMA = {
             'near_wall',
             'low_ceiling',
             'stair_clearance',
+            'culled_in_view',
+            'visibility_ok',
             'warning',
             'error',
           ],

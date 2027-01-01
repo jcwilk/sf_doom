@@ -19,6 +19,8 @@ export interface SectorOpts {
   layer?: LevelLayer;
   floorRot?: number;
   ceilSlope?: SectorCeilSlope;
+  deckY?: number;
+  deckTex?: SurfaceId;
 }
 
 export class LevelAuthor {
@@ -73,9 +75,11 @@ export class LevelAuthor {
     this.sectors.push({
       id,
       vertexIndices: ordered,
-      floor,
+      floor: floor,
       ceil,
       ceilSlope: opts?.ceilSlope,
+      deckY: opts?.deckY,
+      deckTex: opts?.deckTex,
       sky: opts?.sky,
       floorTex,
       ceilTex,

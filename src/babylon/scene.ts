@@ -25,8 +25,8 @@ import {
   type SectorId,
 } from '../render/sectors.ts';
 import { applyDoomBrightness } from '../render/doomMaterial.ts';
-import type { LevelLayer } from '../level/layers.ts';
 import type { LevelMeshMeta } from '../level/buildMeshes.ts';
+import { isLevelMeshVisible, isLevelPropVisible } from '../level/visibility.ts';
 import { getActiveLevel, isTestboxLevel } from '../../levels/registry.ts';
 import { sampleFloorY } from '../level/query.ts';
 
@@ -98,84 +98,16 @@ function isMeshVisible(
   state: GameState,
   inCar: boolean,
 ): boolean {
-  const meshLayer: LevelLayer = meta?.layer ?? 'street';
-  if (inCar || state.layer === 'train') {
-    return meshLayer === 'train';
-  }
-  if (state.layer === 'street') {
-    if (meshLayer === 'street') return true;
-    // Seamless SW pit -> mezzanine transition: render underground mezz while looking into / descending the SW pit.
-    if (
-      meshLayer === 'mezz' &&
-      state.px >= -37 &&
-      state.px <= -10 &&
-      state.pz >= -35 &&
-      state.pz <= -22
-    ) {
-      return true;
-    }
-    return false;
-  }
-  if (state.layer === 'mezz') {
-    if (meshLayer === 'mezz') return true;
-    // Keep subterranean SW tunnel steps visible when near the arrival passage so looking back shows stairs up.
-    if (
-      meshLayer === 'street' &&
-      state.px < -8 &&
-      state.pz < -20 &&
-      (meta?.centerY ?? 0) < -1.0 &&
-      (meta?.centerX ?? 0) < -14 &&
-      (meta?.centerZ ?? 0) < -22
-    ) {
-      return true;
-    }
-    // Seamless mezz -> platform stair transition: show platform deck, edges, walls & train from top of stairs,
-    // excluding only the visual south-ascending stair core (x=-1.8..1.8, z=-2..5) that shares the stairwell footprint.
-    if (
-      meshLayer === 'platform' &&
-      state.pz > -6.5 &&
-      Math.abs(state.px) < 4.5
-    ) {
-      const isSouthStairCore =
-        (meta?.minZ ?? -99) >= -2.05 &&
-        (meta?.maxZ ?? 99) <= 5.05 &&
-        (meta?.minX ?? -99) >= -1.85 &&
-        (meta?.maxX ?? 99) <= 1.85;
-      if (!isSouthStairCore) return true;
-    }
-    return false;
-  }
-  return meshLayer === state.layer;
+  return isLevelMeshVisible(meta, state, inCar);
 }
 
 function isPropVisible(
-  propLayer: LevelLayer,
+  propLayer: import('../level/layers.ts').LevelLayer,
   propZ: number,
   state: GameState,
   inCar: boolean,
 ): boolean {
-  if (inCar || state.layer === 'train') return propLayer === 'train';
-  if (propLayer === state.layer) return true;
-  if (
-    state.layer === 'street' &&
-    propLayer === 'mezz' &&
-    state.px >= -37 &&
-    state.px <= -10 &&
-    state.pz >= -35 &&
-    state.pz <= -22
-  ) {
-    return true;
-  }
-  if (
-    state.layer === 'mezz' &&
-    propLayer === 'platform' &&
-    state.pz > -6.5 &&
-    Math.abs(state.px) < 4.5 &&
-    propZ >= 5.0
-  ) {
-    return true;
-  }
-  return false;
+  return isLevelPropVisible(propLayer, propZ, state, inCar);
 }
 
 export function createGameScene(canvas: HTMLCanvasElement): GameScene {
