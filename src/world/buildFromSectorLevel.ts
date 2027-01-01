@@ -60,44 +60,184 @@ const BAYER4 = [
   15, 7, 13, 5,
 ];
 
+const SKY_HORIZON_PALETTE: Record<
+  TodPeriod,
+  {
+    hillFar: [number, number, number];
+    hillNear: [number, number, number];
+    skyline: [number, number, number];
+    ground: [number, number, number];
+    window?: [number, number, number];
+  }
+> = {
+  day: {
+    hillFar: [130, 144, 174],
+    hillNear: [104, 116, 140],
+    skyline: [84, 88, 104],
+    ground: [68, 72, 82],
+  },
+  dawn: {
+    hillFar: [158, 124, 142],
+    hillNear: [122, 96, 116],
+    skyline: [92, 74, 92],
+    ground: [66, 56, 68],
+    window: [248, 212, 142],
+  },
+  dusk: {
+    hillFar: [110, 74, 108],
+    hillNear: [78, 56, 86],
+    skyline: [58, 44, 68],
+    ground: [40, 34, 48],
+    window: [248, 198, 112],
+  },
+  night: {
+    hillFar: [22, 26, 54],
+    hillNear: [16, 20, 42],
+    skyline: [12, 14, 30],
+    ground: [8, 10, 20],
+    window: [236, 194, 108],
+  },
+};
+
+function gauss(x: number, center: number, width: number): number {
+  let d = x - center;
+  if (d > 0.5) d -= 1;
+  if (d < -0.5) d += 1;
+  return Math.exp(-(d * d) / (2 * width * width));
+}
+
 function makeSkyTexture(scene: Scene, period: TodPeriod): RawTexture {
-  const w = 256;
-  const h = 128;
+  const w = 512;
+  const h = 256;
   const data = new Uint8Array(w * h * 4);
   const g = SKY_GRADIENTS[period];
+  const hp = SKY_HORIZON_PALETTE[period];
+
+  // Precompute 360-degree impressionistic San Francisco horizon profiles (DR-01):
+  // rolling hills (Twin Peaks + Sutro needle, Bernal Heights, Potrero Hill) + low Mission roofline band.
+  const farHillV = new Float32Array(w);
+  const nearHillV = new Float32Array(w);
+  const skylineV = new Float32Array(w);
+  const skylineTone = new Float32Array(w);
+  const towerTip = new Uint8Array(w);
+
+  for (let x = 0; x < w; x++) {
+    const u = x / w;
+    const ang = u * Math.PI * 2;
+    // Far SF hill ridge (peaks around v=0.43..0.478)
+    const twinPeaks = 0.038 * gauss(u, 0.50, 0.045) + 0.032 * gauss(u, 0.57, 0.038);
+    const bernal = 0.028 * gauss(u, 0.74, 0.06);
+    const potrero = 0.034 * gauss(u, 0.01, 0.06);
+    const nob = 0.026 * gauss(u, 0.25, 0.065);
+    const undul = 0.008 * Math.sin(ang * 3 + 0.6) + 0.005 * Math.cos(ang * 7 - 1.1);
+    farHillV[x] = 0.482 - (twinPeaks + bernal + potrero + nob + Math.max(0, undul));
+
+    // Closer hillside / tree-line band
+    const nearUndul =
+      0.012 * Math.sin(ang * 4 - 0.8) +
+      0.007 * Math.cos(ang * 9 + 0.4) +
+      0.014 * gauss(u, 0.53, 0.08) +
+      0.016 * gauss(u, 0.02, 0.075);
+    nearHillV[x] = 0.492 - Math.max(0, nearUndul);
+
+    // Impressionistic stepped Mission & distant downtown city skyline
+    const blockIdx = Math.floor(x / 6);
+    const hash = Math.sin(blockIdx * 127.1 + 311.7) * 43758.5453;
+    const frac = hash - Math.floor(hash);
+    const downtownBoost = gauss(u, 0.25, 0.085) * (0.022 + 0.034 * (frac > 0.5 ? frac : 0.25));
+    const lowRise = 0.010 + frac * 0.016;
+    skylineV[x] = 0.502 - (lowRise + downtownBoost);
+    skylineTone[x] = (frac - 0.5) * 16;
+
+    // Sutro Tower silhouette above Twin Peaks saddle (u ~ 0.535)
+    const sutroDx = Math.abs(u - 0.535) * w;
+    if (sutroDx < 2.2) towerTip[x] = sutroDx < 0.7 ? 2 : 1;
+  }
 
   for (let y = 0; y < h; y++) {
     // Babylon CreateSphere: v=0 is zenith (+Y), v=0.5 is horizon, v=1 is nadir (-Y).
     const v = y / (h - 1);
     const t = Math.max(0, Math.min(1, (0.51 - v) / 0.34));
-    let r: number;
-    let gr: number;
-    let b: number;
+    let baseR: number;
+    let baseG: number;
+    let baseB: number;
     if (t < 0.5) {
       const k = t / 0.5;
-      r = lerp(g.horizon[0], g.mid[0], k);
-      gr = lerp(g.horizon[1], g.mid[1], k);
-      b = lerp(g.horizon[2], g.mid[2], k);
+      baseR = lerp(g.horizon[0], g.mid[0], k);
+      baseG = lerp(g.horizon[1], g.mid[1], k);
+      baseB = lerp(g.horizon[2], g.mid[2], k);
     } else {
       const k = (t - 0.5) / 0.5;
-      r = lerp(g.mid[0], g.zenith[0], k);
-      gr = lerp(g.mid[1], g.zenith[1], k);
-      b = lerp(g.mid[2], g.zenith[2], k);
+      baseR = lerp(g.mid[0], g.zenith[0], k);
+      baseG = lerp(g.mid[1], g.zenith[1], k);
+      baseB = lerp(g.mid[2], g.zenith[2], k);
     }
+
     for (let x = 0; x < w; x++) {
       const idx = (y * w + x) * 4;
-      const dither = (BAYER4[(y & 3) * 4 + (x & 3)]! / 15 - 0.5) * 14;
-      const haze =
-        period === 'day' && t > 0.08 && t < 0.55
-          ? Math.max(0, Math.sin(x * 0.075 + y * 0.14) * Math.cos(x * 0.032 - y * 0.09)) * 18 * Math.sin(t * Math.PI)
-          : 0;
-      const star =
-        g.stars && t > 0.25 && ((x * 73 + y * 151) % 197) === 0
-          ? 200
-          : 0;
-      data[idx] = Math.max(0, Math.min(255, Math.round(r + dither + haze + star)));
-      data[idx + 1] = Math.max(0, Math.min(255, Math.round(gr + dither + haze + star)));
-      data[idx + 2] = Math.max(0, Math.min(255, Math.round(b + dither + haze + star)));
+      const dither = (BAYER4[(y & 3) * 4 + (x & 3)]! / 15 - 0.5) * 10;
+      let r = baseR;
+      let gr = baseG;
+      let b = baseB;
+
+      const fV = farHillV[x]!;
+      const nV = nearHillV[x]!;
+      const sV = skylineV[x]!;
+
+      if (v >= 0.506) {
+        // Below horizon: grounded urban haze so sky never leaks under far facades
+        const gk = Math.min(1, (v - 0.506) / 0.04);
+        r = lerp(hp.skyline[0], hp.ground[0], gk);
+        gr = lerp(hp.skyline[1], hp.ground[1], gk);
+        b = lerp(hp.skyline[2], hp.ground[2], gk);
+      } else if (v >= sV) {
+        // Low impressionistic Mission roofline / distant downtown skyline
+        const tone = skylineTone[x]!;
+        const shade = 1 - Math.max(0, (v - sV) / 0.03) * 0.12;
+        r = hp.skyline[0] * shade + tone;
+        gr = hp.skyline[1] * shade + tone * 0.9;
+        b = hp.skyline[2] * shade + tone * 0.8;
+        if (hp.window && v > sV + 0.004 && v < 0.502 && (x % 3 === 1) && (y % 3 === 1)) {
+          const wh = ((x * 53 + y * 97) % 19);
+          if (wh === 0 || (period === 'night' && wh < 3)) {
+            r = hp.window[0];
+            gr = hp.window[1];
+            b = hp.window[2];
+          }
+        }
+      } else if (v >= nV) {
+        const k = Math.min(1, (v - nV) / 0.025);
+        r = lerp(hp.hillNear[0] + 6, hp.hillNear[0] - 6, k);
+        gr = lerp(hp.hillNear[1] + 6, hp.hillNear[1] - 6, k);
+        b = lerp(hp.hillNear[2] + 6, hp.hillNear[2] - 6, k);
+      } else if (v >= fV) {
+        const k = Math.min(1, (v - fV) / 0.03);
+        r = lerp(hp.hillFar[0] + 8, hp.hillFar[0] - 6, k);
+        gr = lerp(hp.hillFar[1] + 8, hp.hillFar[1] - 6, k);
+        b = lerp(hp.hillFar[2] + 8, hp.hillFar[2] - 6, k);
+      } else if (towerTip[x] && v >= fV - (towerTip[x] === 2 ? 0.022 : 0.015)) {
+        // Impressionistic Sutro Tower spire silhouette
+        r = hp.hillFar[0] - 12;
+        gr = hp.hillFar[1] - 12;
+        b = hp.hillFar[2] - 10;
+      } else {
+        // Open sky with soft coastal haze & night stars
+        const haze =
+          period === 'day' && t > 0.08 && t < 0.55
+            ? Math.max(0, Math.sin(x * 0.04 + y * 0.07) * Math.cos(x * 0.018 - y * 0.045)) * 10 * Math.sin(t * Math.PI)
+            : 0;
+        const star =
+          g.stars && t > 0.25 && ((x * 73 + y * 151) % 389) === 0
+            ? 200
+            : 0;
+        r += haze + star;
+        gr += haze + star;
+        b += haze + star;
+      }
+
+      data[idx] = Math.max(0, Math.min(255, Math.round(r + dither)));
+      data[idx + 1] = Math.max(0, Math.min(255, Math.round(gr + dither)));
+      data[idx + 2] = Math.max(0, Math.min(255, Math.round(b + dither)));
       data[idx + 3] = 255;
     }
   }

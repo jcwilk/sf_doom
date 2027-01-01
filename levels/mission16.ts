@@ -28,8 +28,10 @@ export function mission16Map(): BuiltLevel {
     sky: true,
     layer: 'street',
     floorRot: Math.PI / 2,
-    walls: [{ edge: 2, openSky: true }],
   });
+  // Impressionistic Mission St north far facades (DR-01: staggered silhouettes closing street edge)
+  A.building('mission_far_n_w', -14, 56, 1, 63, 10.5, 'facade_mission_b', { light: 0.76 });
+  A.building('mission_far_n_e', 1, 56, 14, 63, 8.0, 'facade_mission_a', { light: 0.72 });
   A.rect('mission_s', -ROAD, -56, ROAD, -ROAD, 0, 18, 'asphalt', 'asphalt', 'street', {
     sky: true,
     layer: 'street',
@@ -40,30 +42,28 @@ export function mission16Map(): BuiltLevel {
   A.rect('sixteenth_w', -56, -ROAD, -ROAD, ROAD, 0, 18, 'asphalt', 'asphalt', 'street', {
     sky: true,
     layer: 'street',
-    walls: [{ edge: 3, openSky: true }],
   });
+  // Impressionistic 16th St west far facades (kept low so Twin Peaks skyline rises behind)
+  A.building('sixteenth_far_w_s', -63, -14, -56, 0, 7.5, 'facade_mission_d', { light: 0.75 });
+  A.building('sixteenth_far_w_n', -63, 0, -56, 14, 9.0, 'facade_mission_a', { light: 0.72 });
   A.rect('sixteenth_e', ROAD, -ROAD, 56, ROAD, 0, 18, 'asphalt', 'asphalt', 'street', {
     sky: true,
     layer: 'street',
-    walls: [{ edge: 1, openSky: true }],
   });
+  // Impressionistic 16th St east far facades (Potrero Hill silhouette behind)
+  A.building('sixteenth_far_e_s', 56, -14, 63, 1, 8.5, 'facade_mission_c', { light: 0.75 });
+  A.building('sixteenth_far_e_n', 56, 1, 63, 14, 7.0, 'facade_mission_d', { light: 0.72 });
 
   // --- NW Corner sidewalks + building street walls ---
   A.rect('nw_sw_mission', -ROAD - SW, ROAD, -ROAD, 56, 0.15, 18, 'sidewalk', 'sidewalk', 'street', {
     sky: true,
     layer: 'street',
-    walls: [
-      { edge: 1, lowerTex: 'curb' },
-      { edge: 2, openSky: true },
-    ],
+    walls: [{ edge: 1, lowerTex: 'curb' }],
   });
   A.rect('nw_sw_16th', -56, ROAD, -ROAD - SW, ROAD + SW, 0.15, 18, 'sidewalk', 'sidewalk', 'street', {
     sky: true,
     layer: 'street',
-    walls: [
-      { edge: 0, lowerTex: 'curb' },
-      { edge: 3, openSky: true },
-    ],
+    walls: [{ edge: 0, lowerTex: 'curb' }],
   });
   A.building('nw_3000_16th', -28, 12, -12, 30, 12, 'facade_mission_c');
   A.building('nw_mission_2', -28, 30, -12, 43, 9.5, 'facade_mission_a');
@@ -91,12 +91,10 @@ export function mission16Map(): BuiltLevel {
   A.rect('ne_sw_mission_n', ROAD, 38, ROAD + SW, 56, 0.15, 18, 'sidewalk', 'sidewalk', 'street', {
     sky: true,
     layer: 'street',
-    walls: [{ edge: 2, openSky: true }],
   });
   A.rect('ne_sw_16th_e', 40, ROAD, 56, ROAD + SW, 0.15, 18, 'sidewalk', 'sidewalk', 'street', {
     sky: true,
     layer: 'street',
-    walls: [{ edge: 1, openSky: true }],
   });
 
   // NE Entrance Pit: descends WEST from x=33 -> x=22 (6 open steps) into covered tunnel mouth x=20..22.
@@ -107,7 +105,7 @@ export function mission16Map(): BuiltLevel {
     const x0 = 33 - (i + 1) * neStepW;
     const fl = -0.2 - i * 0.52;
     const isLast = i === neSteps - 1;
-    A.rect(`ne_pit_${i}`, x0, 18, x1, 27, fl, 0.15, 'stairs_step', 'bart_entrance_wall', 'stairs', {
+    A.rect(`ne_pit_${i}`, x0, 18, x1, 27, fl, 0.15, 'stairs_step_plaza', 'bart_entrance_wall', 'stairs', {
       sky: true,
       layer: 'street',
       floorRot: Math.PI / 2,
@@ -121,7 +119,7 @@ export function mission16Map(): BuiltLevel {
       ],
     });
   }
-  A.rect('ne_pit_mouth', 20, 18, 22, 27, -3.4, -1.0, 'stairs_step', 'platform_ceiling', 'stairs', {
+  A.rect('ne_pit_mouth', 20, 18, 22, 27, -3.4, -1.0, 'stairs_step_plaza', 'platform_ceiling', 'stairs', {
     sky: false,
     layer: 'street',
     floorRot: Math.PI / 2,
@@ -143,12 +141,10 @@ export function mission16Map(): BuiltLevel {
   A.rect('se_sw_mission', ROAD, -56, ROAD + SW, -ROAD, 0.15, 18, 'sidewalk', 'sidewalk', 'street', {
     sky: true,
     layer: 'street',
-    walls: [{ edge: 0, openSky: true }],
   });
   A.rect('se_sw_16th', ROAD + SW, -ROAD - SW, 56, -ROAD, 0.15, 18, 'sidewalk', 'sidewalk', 'street', {
     sky: true,
     layer: 'street',
-    walls: [{ edge: 1, openSky: true }],
   });
   A.building('se_berek_corner', 12, -38, 36, -12, 12, 'facade_mission_a');
   A.building('se_mission_plaza', 12, -56, 36, -38, 11, 'facade_mission_b');
@@ -197,12 +193,10 @@ export function mission16Map(): BuiltLevel {
   A.rect('sw_sw_mission_s', -ROAD - SW, -56, -ROAD, -42, 0.15, 18, 'sidewalk', 'sidewalk', 'street', {
     sky: true,
     layer: 'street',
-    walls: [{ edge: 0, openSky: true }],
   });
   A.rect('sw_sw_16th_w', -56, -ROAD - SW, -42, -ROAD, 0.15, 18, 'sidewalk', 'sidewalk', 'street', {
     sky: true,
     layer: 'street',
-    walls: [{ edge: 3, openSky: true }],
   });
 
   // SW BART Entrance Pit:
@@ -215,7 +209,7 @@ export function mission16Map(): BuiltLevel {
     const x1 = x0 + swStepW;
     const fl = -0.2 - i * 0.55;
     const isLast = i === swOpenSteps - 1;
-    A.rect(`sw_pit_${i}`, x0, -33, x1, -24, fl, 0.15, 'stairs_step', 'bart_entrance_wall', 'stairs', {
+    A.rect(`sw_pit_${i}`, x0, -33, x1, -24, fl, 0.15, 'stairs_step_plaza', 'bart_entrance_wall', 'stairs', {
       sky: true,
       layer: 'street',
       floorRot: Math.PI / 2,
@@ -231,7 +225,7 @@ export function mission16Map(): BuiltLevel {
   }
 
   // Covered lower flight under plaza (6 steps, x=-21 -> -15, floor -4.6 -> -7.4, continuous sloped soffit -1.45 -> -3.20)
-  // East edge at x=-15 is OPEN (openSky + non-blocking) so it visually joins mezz_sw_entry seamlessly with zero wall or ceiling jump!
+  // East edge at x=-15 is OPEN (openSky + non-blocking) so it visually joins mezz_sw_portal seamlessly with zero wall or ceiling jump!
   const swCoveredSteps = 6;
   const swCovW = 1.0; // 6 * 1.0 = 6m (-21..-15)
   const swCeilSlope = { axis: 'x' as const, c0: -21, y0: -1.45, c1: -15, y1: -3.2 };
@@ -240,7 +234,7 @@ export function mission16Map(): BuiltLevel {
     const x1 = x0 + swCovW;
     const fl = -4.6 - i * 0.56;
     const isLast = i === swCoveredSteps - 1;
-    A.rect(`sw_tunnel_${i}`, x0, -33, x1, -24, fl, -3.2, 'stairs_step', 'platform_ceiling', 'stairs', {
+    A.rect(`sw_tunnel_${i}`, x0, -33, x1, -24, fl, -3.2, 'stairs_step_plaza', 'platform_ceiling', 'stairs', {
       sky: false,
       layer: 'street',
       floorRot: Math.PI / 2,
@@ -265,20 +259,71 @@ export function mission16Map(): BuiltLevel {
   // LAYER 2: 'mezz' (Y = -8.0, arched vaulted mezzanine + fare gates + stairs)
   // =========================================================================
 
-  // Arrival hall directly joining sw_tunnel_5 at x=-15 (open west edge + matching -3.2 ceiling -> zero wall, zero pop!)
-  // Bright tiled passage extending to x=-2 and opening directly north into the vaulted concourse.
-  A.rect('mezz_sw_entry', -15, -33, -2, -24, -8, -3.2, 'platform_floor', 'platform_ceiling', 'concourse', {
+  // Framed arrival portal directly joining sw_tunnel_5 at x=-15 (open west edge + matching -3.2 ceiling -> zero pop!)
+  // Split into 3 Z bands so the overhead "16th St Mission" BART sign is proportioned (4.0m wide) right on the z=-28.5 stair axis.
+  A.rect('mezz_sw_portal_s', -15, -33, -14, -30.5, -8, -3.2, 'platform_floor', 'platform_ceiling', 'concourse', {
     layer: 'mezz',
-    light: 0.96,
+    light: 0.95,
     walls: [
       { edge: 0, middleTex: 'station_wall_tile' },
-      { edge: 1, middleTex: 'station_wall_tile' },
       { edge: 3, openSky: true, blocking: false },
     ],
   });
-  A.rect('mezz_sw_hall', -14, -24, -2, -20, -8, -3.2, 'platform_floor', 'platform_ceiling', 'concourse', {
+  A.rect('mezz_sw_portal_c', -15, -30.5, -14, -26.5, -8, -3.2, 'platform_floor', 'platform_ceiling', 'concourse', {
     layer: 'mezz',
     light: 0.98,
+    walls: [
+      { edge: 1, portalTex: 'bart_sign', midY0: -4.1, midY1: -3.5, fit: true, blocking: false },
+      { edge: 3, openSky: true, blocking: false },
+    ],
+  });
+  A.rect('mezz_sw_portal_n', -15, -26.5, -14, -24, -8, -3.2, 'platform_floor', 'platform_ceiling', 'concourse', {
+    layer: 'mezz',
+    light: 0.95,
+    walls: [
+      { edge: 2, middleTex: 'station_wall_tile' },
+      { edge: 3, openSky: true, blocking: false },
+    ],
+  });
+
+  // Wide vaulted mezzanine arrival hall opening north into the main concourse, with concrete arch rib and mosaic mural niche east.
+  A.rect('mezz_sw_entry', -14, -33, -5.5, -24, -8, -3.0, 'platform_floor', 'platform_ceiling', 'concourse', {
+    layer: 'mezz',
+    light: 0.96,
+    walls: [{ edge: 0, middleTex: 'station_wall_tile' }],
+  });
+  A.rect('mezz_sw_rib', -5.5, -33, -4.5, -24, -8, -4.1, 'platform_floor', 'bart_entrance_wall', 'concourse', {
+    layer: 'mezz',
+    light: 0.88,
+    walls: [
+      { edge: 0, middleTex: 'station_wall_tile' },
+      { edge: 1, upperTex: 'station_wall_tile' },
+      { edge: 2, upperTex: 'station_wall_tile' },
+      { edge: 3, upperTex: 'station_wall_tile' },
+    ],
+  });
+  A.rect('mezz_sw_east', -4.5, -33, 6.0, -24, -8, -3.0, 'platform_floor', 'platform_ceiling', 'concourse', {
+    layer: 'mezz',
+    light: 0.93,
+    walls: [
+      { edge: 0, middleTex: 'station_wall_tile' },
+      { edge: 1, middleTex: 'station_wall_tile' },
+    ],
+  });
+  // Recessed Mission ceramic mosaic feature panel framing the east end of the entrance arrival hall
+  A.rect('mezz_sw_mural', 6.0, -31.5, 6.5, -25.5, -6.9, -4.1, 'bart_entrance_wall', 'bart_entrance_wall', 'concourse', {
+    layer: 'mezz',
+    light: 1.0,
+    walls: [
+      { edge: 0, middleTex: 'bart_entrance_wall' },
+      { edge: 1, middleTex: 'bart_entrance_mosaic', fit: true },
+      { edge: 2, middleTex: 'bart_entrance_wall' },
+      { edge: 3, lowerTex: 'bart_entrance_wall', upperTex: 'station_wall_tile', blocking: true },
+    ],
+  });
+  A.rect('mezz_sw_hall', -14, -24, 6.0, -20, -8, -3.0, 'platform_floor', 'platform_ceiling', 'concourse', {
+    layer: 'mezz',
+    light: 0.96,
     walls: [
       { edge: 1, middleTex: 'station_wall_tile' },
       { edge: 3, middleTex: 'station_wall_tile' },
@@ -383,68 +428,68 @@ export function mission16Map(): BuiltLevel {
     light: 0.92,
   });
 
-  // Central Platform Stair Opening (z=-2..8): walkways + concrete parapets + 10 descending steps (-8 -> -13.5)
-  A.rect('mezz_walk_w', -14, -2.0, -2.5, 8.0, -8, -3.0, 'platform_floor', 'platform_ceiling', 'concourse', {
+  // Central Platform Stair Opening (z=-2..6): walkways + grey concrete parapets + 10 descending steps (-8 -> -13.5)
+  A.rect('mezz_walk_w', -14, -2.0, -2.5, 6.0, -8, -3.0, 'platform_floor', 'platform_ceiling', 'concourse', {
     layer: 'mezz',
     light: 0.9,
   });
-  A.rect('mezz_parapet_w', -2.5, -2.0, -1.9, 8.0, -6.5, -3.0, 'concrete_station', 'platform_ceiling', 'concourse', {
+  A.rect('mezz_parapet_w', -2.5, -2.0, -1.9, 6.0, -6.5, -3.0, 'bart_entrance_wall', 'platform_ceiling', 'concourse', {
     layer: 'mezz',
-    light: 0.86,
+    light: 0.9,
     walls: [
-      { edge: 0, lowerTex: 'concrete_station', blocking: true },
-      { edge: 1, lowerTex: 'concrete_station', upperTex: 'station_wall_tile', blocking: true },
-      { edge: 2, lowerTex: 'concrete_station', blocking: true },
-      { edge: 3, lowerTex: 'concrete_station', blocking: true },
+      { edge: 0, lowerTex: 'bart_entrance_wall', blocking: true },
+      { edge: 1, lowerTex: 'bart_entrance_wall', upperTex: 'bart_entrance_wall', blocking: true },
+      { edge: 2, lowerTex: 'bart_entrance_wall', blocking: true },
+      { edge: 3, lowerTex: 'bart_entrance_wall', blocking: true },
     ],
   });
-  A.rect('mezz_parapet_e', 1.9, -2.0, 2.5, 8.0, -6.5, -3.0, 'concrete_station', 'platform_ceiling', 'concourse', {
+  A.rect('mezz_parapet_e', 1.9, -2.0, 2.5, 6.0, -6.5, -3.0, 'bart_entrance_wall', 'platform_ceiling', 'concourse', {
     layer: 'mezz',
-    light: 0.86,
+    light: 0.9,
     walls: [
-      { edge: 0, lowerTex: 'concrete_station', blocking: true },
-      { edge: 1, lowerTex: 'concrete_station', blocking: true },
-      { edge: 2, lowerTex: 'concrete_station', blocking: true },
-      { edge: 3, lowerTex: 'concrete_station', upperTex: 'station_wall_tile', blocking: true },
+      { edge: 0, lowerTex: 'bart_entrance_wall', blocking: true },
+      { edge: 1, lowerTex: 'bart_entrance_wall', blocking: true },
+      { edge: 2, lowerTex: 'bart_entrance_wall', blocking: true },
+      { edge: 3, lowerTex: 'bart_entrance_wall', upperTex: 'bart_entrance_wall', blocking: true },
     ],
   });
-  A.rect('mezz_walk_e', 2.5, -2.0, 14, 8.0, -8, -3.0, 'platform_floor', 'platform_ceiling', 'concourse', {
+  A.rect('mezz_walk_e', 2.5, -2.0, 14, 6.0, -8, -3.0, 'platform_floor', 'platform_ceiling', 'concourse', {
     layer: 'mezz',
     light: 0.9,
   });
 
-  // Continuous sloped white coffered soffit (-3.0 at z=-2 -> -10.0 at z=6) with >=3.5m headroom above every tread.
-  const platCeilSlope = { axis: 'z' as const, c0: -2.0, y0: -3.0, c1: 6.0, y1: -10.0 };
+  // Continuous sloped white coffered soffit (-3.0 at z=-2 -> -8.4 at z=6) giving clear sightlines to platform, sign & train from stair top.
+  const platCeilSlope = { axis: 'z' as const, c0: -2.0, y0: -3.0, c1: 6.0, y1: -8.4 };
   for (let i = 0; i < 10; i++) {
     const z0 = -2.0 + i * 0.8;
     const z1 = z0 + 0.8;
     const fl = -8.55 - i * 0.55; // reaches -13.50 at i=9 (z=5.2..6.0), every step <= 0.55m walkable
-    A.rect(`plat_stair_${i}`, -1.9, z0, 1.9, z1, fl, -10.0, 'stairs_step', 'platform_ceiling', 'stairs', {
+    A.rect(`plat_stair_${i}`, -1.9, z0, 1.9, z1, fl, -8.4, 'stairs_step', 'platform_ceiling', 'stairs', {
       layer: 'mezz',
-      light: 0.94,
+      light: 0.96,
       ceilSlope: platCeilSlope,
       walls: [
-        { edge: 1, lowerTex: 'concrete_station', middleTex: 'concrete_station', upperTex: 'station_wall_tile' },
-        { edge: 3, lowerTex: 'concrete_station', middleTex: 'concrete_station', upperTex: 'station_wall_tile' },
+        { edge: 1, lowerTex: 'bart_entrance_wall', middleTex: 'bart_entrance_wall', upperTex: 'bart_entrance_wall' },
+        { edge: 3, lowerTex: 'bart_entrance_wall', middleTex: 'bart_entrance_wall', upperTex: 'bart_entrance_wall' },
       ],
     });
   }
-  // Open bottom landing at platform elevation (-13.5, ceil -10.0) so north view opens straight onto platform with zero wall!
-  A.rect('plat_stair_exit', -1.9, 6.0, 1.9, 8.0, -13.5, -10.0, 'platform_floor', 'platform_ceiling', 'platform', {
+  // Open bottom landing at platform elevation (-13.5, ceil -8.4): all 3 platform-facing edges open so train & platform never pop in!
+  A.rect('plat_stair_exit', -1.9, 6.0, 1.9, 8.0, -13.5, -8.4, 'platform_floor', 'platform_ceiling', 'platform', {
     layer: 'mezz',
     light: 0.96,
     walls: [
-      { edge: 1, lowerTex: 'concrete_station', middleTex: 'concrete_station' },
+      { edge: 1, openSky: true, blocking: false },
       { edge: 2, openSky: true, blocking: false },
-      { edge: 3, lowerTex: 'concrete_station', middleTex: 'concrete_station' },
+      { edge: 3, openSky: true, blocking: false },
     ],
   });
 
-  A.rect('mezz_p_north_w', -14, 8.0, -1.9, 18.0, -8, -3.0, 'platform_floor', 'platform_ceiling', 'concourse', {
+  A.rect('mezz_p_north_w', -14, 6.0, -2.5, 18.0, -8, -3.0, 'platform_floor', 'platform_ceiling', 'concourse', {
     layer: 'mezz',
     light: 0.9,
   });
-  A.rect('mezz_p_north_e', 1.9, 8.0, 14, 18.0, -8, -3.0, 'platform_floor', 'platform_ceiling', 'concourse', {
+  A.rect('mezz_p_north_e', 2.5, 6.0, 14, 18.0, -8, -3.0, 'platform_floor', 'platform_ceiling', 'concourse', {
     layer: 'mezz',
     light: 0.9,
   });
@@ -453,122 +498,132 @@ export function mission16Map(): BuiltLevel {
   // LAYER 3: 'platform' (Y = -13.5, island platform + yellow edges + train)
   // =========================================================================
 
-  // Island platform deck (x=-3.2..3.2, z=-14..34), cleanly partitioned around central stairs & signs
-  A.rect('plat_south_1', -3.2, -14, 3.2, -5.0, -13.5, -10.0, 'platform_floor', 'platform_ceiling', 'platform', {
+  // Island platform deck (x=-3.2..3.2, z=-14..34), high -8.4 vaulted ceiling matching stair soffit
+  A.rect('plat_south_1', -3.2, -14, 3.2, -5.0, -13.5, -8.4, 'platform_floor', 'platform_ceiling', 'platform', {
     layer: 'platform',
     light: 0.96,
     walls: [
       { edge: 0, middleTex: 'station_wall_tile' },
       // Overhead hanging 16th St Mission sign across platform at z=-5 (unsplit single wide panel!)
-      { edge: 2, portalTex: 'bart_sign', midY0: -10.95, midY1: -10.35, fit: true, blocking: false },
+      { edge: 2, portalTex: 'bart_sign', midY0: -10.05, midY1: -9.4, fit: true, blocking: false },
     ],
   });
-  A.rect('plat_south_2', -3.2, -5.0, 3.2, -2.0, -13.5, -10.0, 'platform_floor', 'platform_ceiling', 'platform', {
+  A.rect('plat_south_2', -3.2, -5.0, 3.2, -2.0, -13.5, -8.4, 'platform_floor', 'platform_ceiling', 'platform', {
     layer: 'platform',
     light: 0.95,
   });
-  A.rect('plat_mid_w', -3.2, -2, -1.8, 5, -13.5, -10.0, 'platform_floor', 'platform_ceiling', 'platform', {
+  A.rect('plat_mid_w', -3.2, -2, -1.8, 5, -13.5, -8.4, 'platform_floor', 'platform_ceiling', 'platform', {
     layer: 'platform',
     light: 0.92,
   });
-  // Concrete stair cheek parapets flanking the ascending central stairwell (matching photo 11!)
-  A.rect('plat_cheek_w', -1.8, -2, -1.45, 5, -12.3, -10.0, 'concrete_station', 'platform_ceiling', 'stairs', {
+  // Grey concrete stair cheek parapets flanking the 10-step mezzanine-to-platform staircase
+  A.rect('plat_cheek_w', -1.8, -2, -1.45, 5, -12.1, -8.4, 'bart_entrance_wall', 'platform_ceiling', 'stairs', {
     layer: 'platform',
-    light: 0.88,
+    light: 0.9,
     walls: [
-      { edge: 0, lowerTex: 'concrete_station', blocking: true },
-      { edge: 1, lowerTex: 'concrete_station', blocking: true },
-      { edge: 2, lowerTex: 'concrete_station', blocking: true },
-      { edge: 3, lowerTex: 'concrete_station', blocking: true },
+      { edge: 0, lowerTex: 'bart_entrance_wall', blocking: true },
+      { edge: 1, lowerTex: 'bart_entrance_wall', blocking: true },
+      { edge: 2, lowerTex: 'bart_entrance_wall', blocking: true },
+      { edge: 3, lowerTex: 'bart_entrance_wall', blocking: true },
     ],
   });
-  // Visual platform stair core ASCENDING south->north from platform (-13.15) up to mezzanine (-10.35)!
-  for (let i = 0; i < 7; i++) {
-    const z0 = -2 + i * 1.0;
-    const z1 = z0 + 1.0;
-    const fl = -13.15 + i * 0.45;
-    A.rect(`plat_vis_stair_${i}`, -1.45, z0, 1.45, z1, fl, -10.0, 'stairs_step', 'platform_ceiling', 'stairs', {
+  // 10 visible stepped treads descending south->north (-9.05 at z=-2 -> -13.10 at z=5) matching plat_stair_0..9 above!
+  for (let i = 0; i < 10; i++) {
+    const z0 = -2.0 + i * 0.7;
+    const z1 = z0 + 0.7;
+    const fl = -9.05 - i * 0.45;
+    A.rect(`plat_vis_stair_${i}`, -1.45, z0, 1.45, z1, fl, -8.4, 'stairs_step', 'platform_ceiling', 'stairs', {
       layer: 'platform',
-      light: 0.9,
+      light: 0.95 - i * 0.004,
       walls: [
-        { edge: 1, lowerTex: 'concrete_station', blocking: true },
-        { edge: 3, lowerTex: 'concrete_station', blocking: true },
+        { edge: 0, lowerTex: i === 0 ? 'station_wall_tile' : 'stairs_riser', blocking: true },
+        { edge: 1, lowerTex: 'bart_entrance_wall', blocking: true },
+        { edge: 2, lowerTex: 'stairs_riser', blocking: true },
+        { edge: 3, lowerTex: 'bart_entrance_wall', blocking: true },
       ],
     });
   }
-  A.rect('plat_cheek_e', 1.45, -2, 1.8, 5, -12.3, -10.0, 'concrete_station', 'platform_ceiling', 'stairs', {
+  A.rect('plat_cheek_e', 1.45, -2, 1.8, 5, -12.1, -8.4, 'bart_entrance_wall', 'platform_ceiling', 'stairs', {
     layer: 'platform',
-    light: 0.88,
+    light: 0.9,
     walls: [
-      { edge: 0, lowerTex: 'concrete_station', blocking: true },
-      { edge: 1, lowerTex: 'concrete_station', blocking: true },
-      { edge: 2, lowerTex: 'concrete_station', blocking: true },
-      { edge: 3, lowerTex: 'concrete_station', blocking: true },
+      { edge: 0, lowerTex: 'bart_entrance_wall', blocking: true },
+      { edge: 1, lowerTex: 'bart_entrance_wall', blocking: true },
+      { edge: 2, lowerTex: 'bart_entrance_wall', blocking: true },
+      { edge: 3, lowerTex: 'bart_entrance_wall', blocking: true },
     ],
   });
-  A.rect('plat_mid_e', 1.8, -2, 3.2, 5, -13.5, -10.0, 'platform_floor', 'platform_ceiling', 'platform', {
+  A.rect('plat_mid_e', 1.8, -2, 3.2, 5, -13.5, -8.4, 'platform_floor', 'platform_ceiling', 'platform', {
     layer: 'platform',
     light: 0.92,
   });
-  A.rect('plat_north_1', -3.2, 5, 3.2, 16, -13.5, -10.0, 'platform_floor', 'platform_ceiling', 'platform', {
+  A.rect('plat_north_1', -3.2, 5, 3.2, 10.5, -13.5, -8.4, 'platform_floor', 'platform_ceiling', 'platform', {
+    layer: 'platform',
+    light: 0.96,
+    walls: [
+      // Hanging BART station sign right in the sightline while descending the platform stairs
+      { edge: 2, portalTex: 'bart_sign', midY0: -10.05, midY1: -9.4, fit: true, blocking: false },
+    ],
+  });
+  A.rect('plat_north_1b', -3.2, 10.5, 3.2, 16, -13.5, -8.4, 'platform_floor', 'platform_ceiling', 'platform', {
     layer: 'platform',
     light: 0.94,
     walls: [
-      { edge: 2, portalTex: 'bart_sign', midY0: -10.95, midY1: -10.35, fit: true, blocking: false },
+      { edge: 2, portalTex: 'bart_sign', midY0: -10.05, midY1: -9.4, fit: true, blocking: false },
     ],
   });
-  A.rect('plat_north_2', -3.2, 16, 3.2, 34, -13.5, -10.0, 'platform_floor', 'platform_ceiling', 'platform', {
+  A.rect('plat_north_2', -3.2, 16, 3.2, 34, -13.5, -8.4, 'platform_floor', 'platform_ceiling', 'platform', {
     layer: 'platform',
     light: 0.86,
-    walls: [{ edge: 2, middleTex: 'concrete_station' }],
+    walls: [{ edge: 2, middleTex: 'bart_entrance_wall' }],
   });
 
   // Yellow tactile edges on both sides of the island platform
-  A.rect('plat_edge_w', -3.8, -14, -3.2, 34, -13.48, -10.0, 'platform_edge_yellow', 'platform_ceiling', 'platform', {
+  A.rect('plat_edge_w', -3.8, -14, -3.2, 34, -13.48, -8.4, 'platform_edge_yellow', 'platform_ceiling', 'platform', {
     layer: 'platform',
     light: 0.96,
     walls: [
-      { edge: 0, middleTex: 'concrete_station' },
-      { edge: 2, middleTex: 'concrete_station' },
+      { edge: 0, middleTex: 'bart_entrance_wall' },
+      { edge: 2, middleTex: 'bart_entrance_wall' },
       { edge: 3, blocking: true },
     ],
   });
-  A.rect('plat_edge_e', 3.2, -14, 3.8, 34, -13.48, -10.0, 'platform_edge_yellow', 'platform_ceiling', 'platform', {
+  A.rect('plat_edge_e', 3.2, -14, 3.8, 34, -13.48, -8.4, 'platform_edge_yellow', 'platform_ceiling', 'platform', {
     layer: 'platform',
     light: 0.96,
     walls: [
-      { edge: 0, middleTex: 'concrete_station' },
+      { edge: 0, middleTex: 'bart_entrance_wall' },
       { edge: 1, blocking: true },
-      { edge: 2, middleTex: 'concrete_station' },
+      { edge: 2, middleTex: 'bart_entrance_wall' },
     ],
   });
 
-  // West trackway with recessed white tile panels and concrete columns along outer track wall (x=-8.5)
-  A.rect('track_w', -8.5, -14, -3.8, 34, -14.6, -9.8, 'asphalt_plain', 'concrete_station', 'tunnel', {
+  // West trackway with recessed white tile panels along outer track wall (x=-8.5)
+  A.rect('track_w', -8.5, -14, -3.8, 34, -14.6, -8.4, 'asphalt_plain', 'bart_entrance_wall', 'tunnel', {
     layer: 'platform',
     light: 0.78,
     walls: [
-      { edge: 0, middleTex: 'concrete_station' },
-      { edge: 2, middleTex: 'concrete_station' },
+      { edge: 0, middleTex: 'bart_entrance_wall' },
+      { edge: 2, middleTex: 'bart_entrance_wall' },
       { edge: 3, middleTex: 'station_wall_tile' },
     ],
   });
 
   // East trackway + BART Train Shell sitting on east track (x=4.1..7.3, z=-2..26) with open enterable door!
-  A.rect('track_e_s', 3.8, -14, 8.5, -2, -14.6, -9.8, 'asphalt_plain', 'concrete_station', 'tunnel', {
+  A.rect('track_e_s', 3.8, -14, 8.5, -2, -14.6, -8.4, 'asphalt_plain', 'bart_entrance_wall', 'tunnel', {
     layer: 'platform',
     light: 0.84,
     walls: [
-      { edge: 0, middleTex: 'concrete_station' },
+      { edge: 0, middleTex: 'bart_entrance_wall' },
       { edge: 1, middleTex: 'station_wall_tile' },
     ],
   });
-  A.rect('track_e_gap', 3.8, -2, 4.1, 26, -13.6, -9.8, 'asphalt_plain', 'concrete_station', 'tunnel', {
+  A.rect('track_e_gap', 3.8, -2, 4.1, 26, -13.6, -8.4, 'asphalt_plain', 'bart_entrance_wall', 'tunnel', {
     layer: 'platform',
-    light: 0.9,
+    light: 0.92,
   });
   // Train car front half (z=-2..9.5): white/blue nose facing south at z=-2, Fleet of the Future side at x=4.1
-  A.rect('train_shell_s', 4.1, -2, 7.3, 9.5, -10.5, -9.8, 'concrete_station', 'concrete_station', 'train', {
+  A.rect('train_shell_s', 4.1, -2, 7.3, 9.5, -10.5, -8.4, 'bart_entrance_wall', 'bart_entrance_wall', 'train', {
     layer: 'platform',
     light: 1.0,
     walls: [
@@ -577,18 +632,19 @@ export function mission16Map(): BuiltLevel {
       { edge: 3, lowerTex: 'train_side', blocking: true },
     ],
   });
-  // Enterable open train doorway alcove (z=9.5..12.0) showing real train interior off the platform!
-  A.rect('train_door_open', 4.1, 9.5, 7.3, 12.0, -13.5, -10.8, 'train_floor', 'train_ceiling', 'train', {
+  // Enterable open train doorway alcove (z=9.5..12.0) showing lit train interior off the platform, uniform -10.5 car roofline
+  A.rect('train_door_open', 4.1, 9.5, 7.3, 12.0, -13.5, -8.4, 'train_floor', 'bart_entrance_wall', 'train', {
     layer: 'platform',
     light: 0.98,
     walls: [
-      { edge: 0, lowerTex: 'train_interior', upperTex: 'train_side' },
-      { edge: 1, middleTex: 'train_interior', lowerTex: 'train_interior' },
-      { edge: 2, lowerTex: 'train_interior', upperTex: 'train_side' },
+      { edge: 0, lowerTex: 'train_interior' },
+      { edge: 1, portalTex: 'train_interior', midY0: -13.5, midY1: -10.5, blocking: true },
+      { edge: 2, lowerTex: 'train_interior' },
+      { edge: 3, portalTex: 'train_side', midY0: -10.95, midY1: -10.5, blocking: false },
     ],
   });
   // Train car rear half (z=12.0..26.0)
-  A.rect('train_shell_n', 4.1, 12.0, 7.3, 26, -10.5, -9.8, 'concrete_station', 'concrete_station', 'train', {
+  A.rect('train_shell_n', 4.1, 12.0, 7.3, 26, -10.5, -8.4, 'bart_entrance_wall', 'bart_entrance_wall', 'train', {
     layer: 'platform',
     light: 0.98,
     walls: [
@@ -597,17 +653,17 @@ export function mission16Map(): BuiltLevel {
       { edge: 3, lowerTex: 'train_side', blocking: true },
     ],
   });
-  A.rect('track_e_back', 7.3, -2, 8.5, 26, -14.6, -9.8, 'asphalt_plain', 'concrete_station', 'tunnel', {
+  A.rect('track_e_back', 7.3, -2, 8.5, 26, -14.6, -8.4, 'asphalt_plain', 'bart_entrance_wall', 'tunnel', {
     layer: 'platform',
     light: 0.72,
     walls: [{ edge: 1, middleTex: 'station_wall_tile' }],
   });
-  A.rect('track_e_n', 3.8, 26, 8.5, 34, -14.6, -9.8, 'asphalt_plain', 'concrete_station', 'tunnel', {
+  A.rect('track_e_n', 3.8, 26, 8.5, 34, -14.6, -8.4, 'asphalt_plain', 'bart_entrance_wall', 'tunnel', {
     layer: 'platform',
     light: 0.72,
     walls: [
       { edge: 1, middleTex: 'station_wall_tile' },
-      { edge: 2, middleTex: 'concrete_station' },
+      { edge: 2, middleTex: 'bart_entrance_wall' },
     ],
   });
 
@@ -744,7 +800,10 @@ export function mission16Map(): BuiltLevel {
     ['tree_se1', 'street_tree', 10.2, -26.0],
     ['ped_st1', 'pedestrian_a', -10.2, 20.0],
 
-    // Mezzanine commuters & trash can
+    // Mezzanine commuters & trash can (arrival hall + concourse)
+    ['ped_mezz_arr1', 'pedestrian_b', -2.0, -28.8, 'mezz'],
+    ['ped_mezz_arr2', 'pedestrian_c', 2.4, -26.2, 'mezz'],
+    ['trash_mezz_arr', 'trash_can', -8.5, -31.8, 'mezz'],
     ['ped_mezz1', 'pedestrian_a', -4.5, -14.5, 'mezz'],
     ['ped_mezz2', 'pedestrian_c', 4.5, -7.0, 'mezz'],
 

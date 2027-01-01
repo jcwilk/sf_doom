@@ -46,6 +46,10 @@ export function teleport(
   state.pz = z;
   state.angle = angle;
   state.py = footElevation(state) + 1.65;
+  state.trainBoarding = false;
+  state.trainBoardAnim = 0;
+  state.trainBoardFade = 0;
+  state.trainBoardDoorOpen = 0;
   if (mapId === '16th-plaza') resetZombies(state);
 }
 
@@ -107,7 +111,9 @@ export function updateGame(
 
   checkFareGate(rt);
 
-  if (!stunned && state.mapId === '16th-plaza') {
+  if (state.trainBoarding) {
+    tickTrainBoarding(rt, scaledDt);
+  } else if (!stunned && state.mapId === '16th-plaza') {
     // Positive turn = look right (matches mouse: angle -= movementX).
     state.angle = normalizeAngle(state.angle - input.turn * TURN_SPEED * scaledDt);
     const fx = Math.cos(state.angle);
@@ -255,9 +261,37 @@ function tryInteract(rt: GameRuntime) {
   }
 }
 
+const BOARD_DOOR_OPEN_SEC = 0.24;
+const BOARD_WALK_SEC = 0.56;
+const BOARD_TOTAL_SEC = 0.80;
+const BOARD_DOOR_X = 4.9;
+const BOARD_DOOR_Z = 10.75;
+
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
 function boardTrain(rt: GameRuntime) {
   const state = rt.state;
+  if (state.trainBoarding || state.trainRiding) return;
+  state.trainBoarding = true;
+  state.trainBoardAnim = 0;
+  state.trainBoardFade = 0;
+  state.trainBoardDoorOpen = 0.12;
+  state.trainBoardStartX = state.px;
+  state.trainBoardStartZ = state.pz;
+  state.trainBoardStartYaw = state.angle;
+  state.message = 'BART doors opening — stepping aboard...';
+  state.messageUntil = 3;
+}
+
+function completeBoardTrain(rt: GameRuntime) {
+  const state = rt.state;
   teleport(state, 'bart-car', 5.6, -4.0, Math.PI / 2, 'train');
+  state.trainBoarding = true;
+  state.trainBoardFade = 1;
+  state.trainBoardDoorOpen = 1;
   state.trainRiding = true;
   state.trainDoorsClosed = false;
   state.trainProgress = 0;
@@ -271,10 +305,48 @@ function boardTrain(rt: GameRuntime) {
   state.trainDoorAnim = 0;
 }
 
+function tickTrainBoarding(rt: GameRuntime, dt: number) {
+  const state = rt.state;
+  if (!state.trainBoarding) return;
+  state.trainBoardAnim += dt;
+  const t = state.trainBoardAnim;
+
+  if (state.mapId === '16th-plaza') {
+    // Beat 1 (0..0.24s): doors slide open while camera faces the open doorway.
+    // Beat 2 (0.24..0.56s): walk smoothly through the open door into the lit train alcove + quick fade.
+    state.trainBoardDoorOpen = 0.12 + 0.88 * smoothstep(0, BOARD_DOOR_OPEN_SEC + 0.12, t);
+    const targetYaw = Math.atan2(BOARD_DOOR_Z - state.trainBoardStartZ, BOARD_DOOR_X - state.trainBoardStartX);
+    const yawDelta = normalizeAngle(targetYaw - state.trainBoardStartYaw);
+    const turnK = smoothstep(0, BOARD_DOOR_OPEN_SEC + 0.08, t);
+    state.angle = normalizeAngle(state.trainBoardStartYaw + yawDelta * turnK);
+
+    const walkK = smoothstep(BOARD_DOOR_OPEN_SEC * 0.65, BOARD_WALK_SEC, t);
+    state.px = state.trainBoardStartX + (BOARD_DOOR_X - state.trainBoardStartX) * walkK;
+    state.pz = state.trainBoardStartZ + (BOARD_DOOR_Z - state.trainBoardStartZ) * walkK;
+    state.py = -13.5 + 1.65;
+
+    state.trainBoardFade = smoothstep(BOARD_WALK_SEC - 0.14, BOARD_WALK_SEC, t);
+
+    if (t >= BOARD_WALK_SEC) {
+      completeBoardTrain(rt);
+      state.trainBoardAnim = t;
+    }
+    return;
+  }
+
+  // Beat 3 (0.56..0.80s): quick fade-in inside the BART car interior.
+  state.trainBoardFade = 1 - smoothstep(BOARD_WALK_SEC, BOARD_TOTAL_SEC, t);
+  if (t >= BOARD_TOTAL_SEC) {
+    state.trainBoarding = false;
+    state.trainBoardFade = 0;
+    state.trainBoardDoorOpen = 1;
+  }
+}
+
 function tickTrainDoors(state: GameState, dt: number) {
   if (!state.trainRiding || state.trainDoorsClosed) return;
   state.trainDoorAnim += dt;
-  if (state.trainDoorAnim >= 1.2 && !state.trainDoorsClosed) {
+  if (state.trainDoorAnim >= 0.9 && !state.trainDoorsClosed) {
     state.trainDoorsClosed = true;
     const { tick, ts } = eventContext();
     emit({ type: 'doors_closed', tick, ts });

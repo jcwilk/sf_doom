@@ -430,7 +430,7 @@ export class SimHost {
 
   private detectNearWall() {
     const st = this.rt.state;
-    if (st.mapId !== '16th-plaza') return;
+    if (st.mapId !== '16th-plaza' || st.trainBoarding) return;
     const d = nearestBlockingWallDistance(getActiveLevel(), st.px, st.pz, st.angle, 0.5, st.layer);
     if (d !== null && d < 0.5) {
       emit(
@@ -655,7 +655,7 @@ export class SimHost {
       if (boxInView(-33, -15, -33, -24, 28)) {
         const swRequired = ['sw_pit_0', 'sw_pit_4', 'sw_pit_7', 'sw_tunnel_0', 'sw_tunnel_5'];
         if (st.px >= -46 && st.px <= -8 && st.pz >= -44 && st.pz <= -8) {
-          swRequired.push('mezz_sw_entry');
+          swRequired.push('mezz_sw_portal_c', 'mezz_sw_entry', 'mezz_sw_east', 'mezz_sw_mural', 'mezz_sw_hall');
         }
         verifyTarget(
           'sw_pit',
@@ -667,9 +667,36 @@ export class SimHost {
       if (st.pz >= -21 && st.pz <= 6.0 && boxInView(-1.9, 1.9, -2.0, 8.0, 28)) {
         verifyTarget(
           'platform_opening',
-          ['plat_north_1', 'plat_edge_w', 'plat_edge_e', 'track_w', 'train_shell_s'],
+          [
+            'plat_north_1',
+            'plat_north_1b',
+            'plat_edge_w',
+            'plat_edge_e',
+            'track_w',
+            'train_shell_s',
+            'train_door_open',
+            'train_shell_n',
+          ],
           [],
         );
+        // Sightline guard from platform stair top/descent: platform ceiling must stay high enough so platform, sign & train are visible ahead.
+        if (st.pz >= -3.5 && st.pz <= 5.5 && Math.abs(st.px) <= 1.9) {
+          const exitCeil = sampleCeilY(level, 0, 6.5, 'platform');
+          if (exitCeil < -8.8) {
+            emit(
+              this.ev({
+                type: 'culled_in_view',
+                target: 'platform_opening',
+                mesh: 'plat_stair_exit_ceil',
+                reason: 'low_platform_ceil_blocks_sightline',
+                x: Number(st.px.toFixed(2)),
+                z: Number(st.pz.toFixed(2)),
+                yaw: Number(st.angle.toFixed(3)),
+                layer: st.layer,
+              }),
+            );
+          }
+        }
       }
     }
   }

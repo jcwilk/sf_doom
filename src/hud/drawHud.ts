@@ -140,9 +140,56 @@ function drawTransitMap(ctx: CanvasRenderingContext2D, state: GameState) {
   ctx.fillText('Mission slice — tap M to close', 24, 52);
 }
 
+function drawBoardingTransition(ctx: CanvasRenderingContext2D, state: GameState) {
+  if (!state.trainBoarding && state.trainBoardFade <= 0.001) return;
+
+  // During the platform door-open & walk-through phase, frame the viewport with parting BART silver/blue doors
+  if (state.trainBoarding && state.mapId === '16th-plaza') {
+    const open = Math.max(0, Math.min(1, state.trainBoardDoorOpen));
+    const panelW = Math.round((VIEW_W * 0.5) * (1 - open * 0.86));
+    if (panelW > 2) {
+      // Left and right sliding Fleet-of-the-Future door leaves
+      const drawLeaf = (x: number, w: number, isLeft: boolean) => {
+        ctx.fillStyle = '#c8d0d8';
+        ctx.fillRect(x, 0, w, VIEW_H);
+        // Signature BART blue horizontal stripe
+        ctx.fillStyle = '#0078b8';
+        ctx.fillRect(x, Math.round(VIEW_H * 0.62), w, 26);
+        // Door window cutout feel (tinted upper pane)
+        const winMargin = 18;
+        if (w > winMargin * 2 + 12) {
+          ctx.fillStyle = 'rgba(28, 44, 58, 0.72)';
+          ctx.fillRect(x + winMargin, 34, w - winMargin * 2, Math.round(VIEW_H * 0.44));
+          ctx.strokeStyle = '#38444e';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(x + winMargin, 34, w - winMargin * 2, Math.round(VIEW_H * 0.44));
+        }
+        // Dark rubber leading edge seal
+        ctx.fillStyle = '#22262b';
+        const edgeX = isLeft ? x + w - 8 : x;
+        ctx.fillRect(edgeX, 0, 8, VIEW_H);
+        // Caution yellow vertical trim
+        ctx.fillStyle = '#e8c438';
+        ctx.fillRect(isLeft ? edgeX - 3 : edgeX + 8, 0, 3, VIEW_H);
+      };
+      drawLeaf(0, panelW, true);
+      drawLeaf(VIEW_W - panelW, panelW, false);
+    }
+  }
+
+  // Quick cross-fade veil across the doorway threshold into the car interior
+  const fade = Math.max(0, Math.min(1, state.trainBoardFade));
+  if (fade > 0.005) {
+    ctx.fillStyle = `rgba(10, 14, 20, ${fade.toFixed(3)})`;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  }
+}
+
 export function drawHud(ctx: CanvasRenderingContext2D, state: GameState) {
   if (state.transitMapOpen) {
     drawTransitMap(ctx, state);
+  } else {
+    drawBoardingTransition(ctx, state);
   }
   drawStatusBar(ctx, state);
 }
