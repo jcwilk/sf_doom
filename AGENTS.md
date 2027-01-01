@@ -35,7 +35,7 @@ Current scenario set (`scenarios/registry.ts`):
 
 Gameplay code references **surface ids** (e.g. `facade_mission_a`, `asphalt`, `platform_floor`), not raw image paths. The table lives in [`assets/materials.json`](assets/materials.json); PNGs live under [`assets/sf/`](assets/sf/) (copied to `public/assets/sf/`). See [`CREDITS.md`](CREDITS.md). Runtime loader: `src/world/materials.ts` (`surfaceMaterial`). Swap art by editing PNGs and/or `materials.json` only.
 
-Street layout follows [`docs/refs/LAYOUT_SPEC.md`](docs/refs/LAYOUT_SPEC.md) (axis-aligned v1): [`src/world/level16.ts`](src/world/level16.ts) (`FACADE_WALLS`, `SPRITE_PLACEMENTS`, `CAPTURE_VIEWS`, collision).
+Street layout follows [`docs/refs/LAYOUT_SPEC.md`](docs/refs/LAYOUT_SPEC.md) (axis-aligned v1): [`levels/mission16.ts`](levels/mission16.ts) (`mission16Map`, `CAPTURE_VIEWS`, `MISSION16_FARE_GATE`).
 
 ## Architecture
 
@@ -93,9 +93,36 @@ export const myFeature: ScenarioDef = {
 
 Commands: `setSeed`, `teleport`, `input`, `walkTo`, `action`, `tick`, `setTimeOfDay`, `setTrainRideSeconds`, `setTimeScale`, `waitEvent`.
 
-## Level data (DR-12 sectors)
+## Level data & sector builder (DR-12)
 
-Mission 16 is authored as a **Doom-style sector map** in `levels/mission16.ts` (vertices, sector polygons, things). Runtime code derives linedefs, builds Babylon meshes (`src/level/buildMeshes.ts`), and registers colliders from the same data (`src/level/query.ts`).
+Levels (`levels/mission16.ts`, `levels/testbox.ts`) are authored as **Doom-style layered sector maps** using `LevelAuthor` (`src/level/author.ts`) and compiled by `buildLevel()` (`src/level/derive.ts`). Babylon meshes (`src/level/buildMeshes.ts`), colliders (`src/level/registerColliders.ts`), and floor/portal queries (`src/level/query.ts`) all derive from the exact same data.
+
+### 1. Explicit layers (strict non-overlapping 2D partitions)
+- Every sector belongs to one of four `LevelLayer` ids (`src/level/layers.ts`): `'street'`, `'mezz'`, `'platform'`, `'train'`.
+- **Rule:** Within a single layer, sectors must form a clean **non-overlapping 2D XZ partition** (do not overlap two sectors on the same layer; split surrounding rectangles around pits, booths, or stairs).
+- Linedefs are derived **only within the same layer** (`linesByLayer[layer]`). Colliders (`pushCircle(..., layer)`), floor sampling (`sampleFloorY(..., layer)`), raycasts, and mesh visibility (`meshLayer === playerLayer`) are strictly layer-scoped, preventing street geometry from bleeding into underground views.
+- Vertical transitions between layers (e.g. SW entrance tunnel → mezzanine, mezzanine stairs → platform) are declared explicitly with `A.portal({ id, fromLayer, toLayer, minX, maxX, minZ, maxZ, targetX?, targetZ? })` rather than overlapping 3D floors.
+
+### 2. Winding, T-junctions & normals
+- Sector polygons are **counter-clockwise (CCW) in XZ** (`A.rect` emits edges `0=south/minZ`, `1=east/maxX`, `2=north/maxZ`, `3=west/minX`).
+- `derive.ts` automatically splits collinear edges against all vertices on the same layer (**T-junction splitting**), so a large plaza rectangle seamlessly connects to smaller step or alcove rectangles along a shared line.
+- Inward wall normal is `(-dz, 0, dx) / len`; viewer-left is `(x2, z2)` and viewer-right is `(x1, z1)`, so text on an edge (such as `bart_sign`) faces **INTO** the sector where it is declared. Floors use `earcut` (`+Y` normal); ceilings reverse triangle winding (`-Y` normal).
+
+### 3. Wall surfaces, Doom pegging & world-space UVs
+- All world textures use `WRAP_ADDRESSMODE` + `NEAREST_SAMPLINGMODE` (`noMipmap = true`) and attach to `diffuseTexture` only (never `emissiveTexture`). Material world dimensions (`worldWidth`, `worldHeight` in meters) live in `assets/materials.json`.
+- **World-space UVs:** `U = uStart / worldWidth` (cumulative distance in meters from the linedef's start vertex along collinear spans) and `V = height / worldHeight`.
+  - **Lower walls** (emitted on side `S` when `other.floor > S.floor` or `lowerTop` is set): pegged upward from `S.floor` (`v = 0` at floor). Inherits neighbor `lowerTex` when `S` doesn't override it.
+  - **Upper walls** (emitted when `other.ceil < S.ceil` or `upperBase` is set): pegged downward from `S.ceil` (`v = 1` at ceiling). Skipped between two `sky: true` sectors (Doom sky hack), and skipped when a `sky: true` sector looks over a subterranean covered tunnel (`other.ceil <= S.floor`).
+  - **1-sided walls:** drawn from `S.floor` to `S.ceil` using `middleTex` unless `openSky: true` is set (horizon edges and `A.building` outer boundaries).
+  - **2-sided mid-textures (`portalTex`):** never drawn from 1-sided `middleTex`. Declare `portalTex` + `midY0`/`midY1` explicitly for railings (`railing_papel_picado`), fare gates (`fare_gate`), or hanging signs (`bart_sign`).
+  - **`fit: true` / `portalFit: true`:** stretches UVs `0..1` across the quad for single-panel art (`bart_entrance_mosaic`, `bart_sign`, `fare_gate`, `train_front`, `mural`). Avoid T-junctions across an edge with `fit: true` (split before the junction if you want one wide unsplit sign).
+  - **`floorRot`:** optional radians to rotate horizontal floor UVs (e.g. `Math.PI / 2` for N–S road lines or E–W stair tread nosing).
+
+### 4. How to add a sector, building, or stair safely
+- **Adding a room or plaza sector:** Carve a non-overlapping rectangle out of its layer's 2D partition with `A.rect(id, minX, minZ, maxX, maxZ, floor, ceil, floorTex, ceilTex, tag, { layer, sky?, light?, floorRot?, walls? })`. Adjacent rectangles on the same layer automatically connect via T-junction splitting.
+- **Adding a street-facing building:** Use `A.building(id, minX, minZ, maxX, maxZ, height, facadeTex, opts?)`. This creates a raised `sky: true` sector (`floor = height`) with `openSky: true` on 1-sided outer edges so adjacent street/plaza sectors draw clean lower-wall facades up to `height` without floating walls above the roof.
+- **Adding stairs:** Create a contiguous sequence of `A.rect` steps along the travel axis with `|Δfloor| <= 0.6` (`STEP_HEIGHT_MAX`, walkable without jumping), set `floorRot: Math.PI / 2` if steps run E–W so `stairs_step` nosing stays parallel to risers, set `blocking: true` on the side pit walls (and add `portalTex: 'railing_papel_picado'` at `midY0..midY1` along plaza rims), and add an `A.portal(...)` if the flight crosses between layers.
+- **Adding props / sprites:** Place `A.thing({ id, kind: 'sprite', x, z, subtype, layer })` using keys from `SPRITE_SIZES` (`src/textures/sprites.ts`); props auto-ground at `sampleFloorY(..., layer) + h / 2`.
 
 Top-down plan (verify layout before 3D capture):
 
