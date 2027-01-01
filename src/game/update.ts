@@ -1,0 +1,331 @@
+import {
+  INTERACT_DIST,
+  MOVE_SPEED,
+  PLAYER_RADIUS,
+  TURN_SPEED,
+  ZOMBIE_RADIUS,
+} from '../config.ts';
+import type { MapZone } from '../config.ts';
+import { emit } from './events.ts';
+import { eventContext } from '../events/context.ts';
+import * as rng from './rng.ts';
+import type { GameRuntime } from './runtime.ts';
+import { createInitialState, resetZombies, type GameState } from './state.ts';
+import { MISSION16_FARE_GATE } from '../world/level16.ts';
+import { getActiveLevel } from '../../levels/registry.ts';
+import { findPortalTransition, sampleFloorY } from '../level/query.ts';
+import type { LevelLayer } from '../level/layers.ts';
+import { periodIndex, todPeriod } from './tod.ts';
+
+export function normalizeAngle(a: number) {
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+}
+
+export function setHarnessClock(rt: GameRuntime, t: number) {
+  rt.harnessClock = t;
+}
+
+function clock(rt: GameRuntime) {
+  return rt.harnessClock / 1000;
+}
+
+export function teleport(
+  state: GameState,
+  mapId: MapZone,
+  x: number,
+  z: number,
+  angle = 0,
+  layer?: LevelLayer,
+) {
+  state.mapId = mapId;
+  state.layer = layer ?? (mapId === 'bart-car' ? 'train' : 'street');
+  state.px = x;
+  state.pz = z;
+  state.angle = angle;
+  state.py = footElevation(state) + 1.65;
+  if (mapId === '16th-plaza') resetZombies(state);
+}
+
+/** World floor height (meters) at player xz in the active layer. */
+export function footElevation(state: Pick<GameState, 'mapId' | 'layer' | 'px' | 'pz'>): number {
+  if (state.mapId === 'bart-car' || state.layer === 'train') return -13.5;
+  return sampleGroundY(state as GameState);
+}
+
+export function resetGame(rt: GameRuntime, seed: number, fastTime: boolean) {
+  rt.state = createInitialState(seed, fastTime);
+  rt.input.fastTime = fastTime;
+  rt.zombieBumpCooldown = 0;
+  rt.lastTodPeriod = periodIndex(todPeriod(rt.state.timeOfDay));
+}
+
+function trackTimeOfDay(rt: GameRuntime, dt: number) {
+  const st = rt.state;
+  const rate = rt.input.fastTime ? 0.08 : 0.002;
+  st.timeOfDay += dt * rate * rt.timeScale;
+  while (st.timeOfDay > 1) st.timeOfDay -= 1;
+  const period = periodIndex(todPeriod(st.timeOfDay));
+  if (period !== rt.lastTodPeriod) {
+    rt.lastTodPeriod = period;
+    const { tick, ts } = eventContext();
+    emit({
+      type: 'time_of_day_changed',
+      tick,
+      ts,
+      period: todPeriod(st.timeOfDay),
+    });
+  }
+}
+
+export function updateGame(
+  rt: GameRuntime,
+  dt: number,
+  pushXZ: (px: number, pz: number, nx: number, nz: number) => { x: number; z: number },
+) {
+  const state = rt.state;
+  const input = rt.input;
+  const scaledDt = dt * rt.timeScale;
+
+  if (input.mapToggle) {
+    state.transitMapOpen = !state.transitMapOpen;
+    const { tick, ts } = eventContext();
+    emit({ type: state.transitMapOpen ? 'map_opened' : 'map_closed', tick, ts });
+    input.mapToggle = false;
+  }
+
+  trackTimeOfDay(rt, dt);
+
+  if (state.transitMapOpen) return;
+
+  if (state.messageUntil > 0) state.messageUntil -= scaledDt;
+
+  const now = clock(rt);
+  const stunned = now < state.stunUntil;
+
+  checkFareGate(rt);
+
+  if (!stunned && state.mapId === '16th-plaza') {
+    state.angle = normalizeAngle(state.angle + input.turn * TURN_SPEED * scaledDt);
+    const fx = Math.cos(state.angle);
+    const fz = Math.sin(state.angle);
+    const rx = -fz;
+    const rz = fx;
+    const spd = MOVE_SPEED * scaledDt;
+    const nx = state.px + fx * input.moveF * spd + rx * input.moveS * spd;
+    const nz = state.pz + fz * input.moveF * spd + rz * input.moveS * spd;
+    const slid = pushXZ(state.px, state.pz, nx, nz);
+    state.px = slid.x;
+    state.pz = slid.z;
+    const portal = findPortalTransition(getActiveLevel(), state.layer, state.px, state.pz);
+    if (portal) {
+      state.layer = portal.toLayer;
+    }
+    state.py = footElevation(state) + 1.65;
+    if (state.layer === 'street') {
+      updateZombies(rt, scaledDt, now, pushXZ);
+    }
+  }
+
+  if (state.trainRiding) {
+    tickTrainDoors(state, scaledDt);
+  }
+  if (state.mapId === 'bart-car' && state.trainRiding) {
+    updateTrainRide(rt, scaledDt);
+  }
+
+  if (input.interact) {
+    input.interact = false;
+    tryInteract(rt);
+  }
+  if (input.photo) {
+    input.photo = false;
+    tryPhoto(rt);
+  }
+
+  state.phoneRaised = input.photo || state.transitMapOpen;
+}
+
+function checkFareGate(rt: GameRuntime) {
+  const st = rt.state;
+  if (st.mapId !== '16th-plaza' || st.fareGatePassed) return;
+  const g = MISSION16_FARE_GATE;
+  if (
+    st.px >= g.minX &&
+    st.px <= g.maxX &&
+    st.pz >= g.minZ &&
+    st.pz <= g.maxZ &&
+    st.collect.tickets > 0
+  ) {
+    st.fareGatePassed = true;
+    const { tick, ts } = eventContext();
+    emit({ type: 'fare_gate_passed', tick, ts });
+    st.message = 'Fare gate — tap accepted.';
+    st.messageUntil = 3;
+  }
+}
+
+function sampleGroundY(state: GameState): number {
+  const level = getActiveLevel();
+  return sampleFloorY(level, state.px, state.pz, state.layer);
+}
+
+function updateZombies(
+  rt: GameRuntime,
+  dt: number,
+  now: number,
+  pushXZ: (px: number, pz: number, nx: number, nz: number) => { x: number; z: number },
+) {
+  const state = rt.state;
+  for (const z of state.zombies) {
+    z.wanderT -= dt;
+    if (z.wanderT <= 0) {
+      const a = rng.random() * Math.PI * 2;
+      z.vx = Math.cos(a) * 0.9;
+      z.vz = Math.sin(a) * 0.9;
+      z.wanderT = 1.2 + rng.random() * 2.5;
+    }
+    const nx = z.x + z.vx * dt;
+    const nz = z.z + z.vz * dt;
+    const pushed = pushXZ(z.x, z.z, nx, nz);
+    z.x = pushed.x;
+    z.z = pushed.z;
+    z.frameT += dt;
+    if (z.frameT > 0.22) {
+      z.frameT = 0;
+      z.frame = (z.frame + 1) % 3;
+    }
+    z.bumpCooldown = Math.max(0, z.bumpCooldown - dt);
+    const d = Math.hypot(state.px - z.x, state.pz - z.z);
+    if (d < PLAYER_RADIUS + ZOMBIE_RADIUS && z.bumpCooldown <= 0) {
+      z.bumpCooldown = 1.8;
+      state.stunUntil = now + 0.35;
+      const { tick, ts } = eventContext();
+      emit({ type: 'zombie_bump', tick, ts, zombieId: z.id });
+    }
+  }
+}
+
+function tryInteract(rt: GameRuntime) {
+  const state = rt.state;
+  if (state.mapId === '16th-plaza') {
+    for (const c of state.collectibles) {
+      if (c.taken || c.kind !== 'ticket') continue;
+      if (Math.hypot(state.px - c.x, state.pz - c.z) < INTERACT_DIST) {
+        c.taken = true;
+        state.collect.tickets += 1;
+        state.message = 'Clipper card acquired.';
+        state.messageUntil = 3;
+        const { tick, ts } = eventContext();
+        emit({
+          type: 'collectible_picked',
+          tick,
+          ts,
+          id: c.id,
+          kind: c.kind,
+        });
+        emit({ type: 'hud_message', tick, ts, text: state.message });
+        return;
+      }
+    }
+    if (
+      (state.layer === 'platform' && state.pz > -14 && state.pz < 36 && Math.abs(state.px) < 4.5) ||
+      (state.pz < -6 && state.pz > -14 && Math.abs(state.px) < 3)
+    ) {
+      boardTrain(rt);
+      return;
+    }
+  }
+}
+
+function boardTrain(rt: GameRuntime) {
+  const state = rt.state;
+  teleport(state, 'bart-car', 5.6, -4.0, Math.PI / 2, 'train');
+  state.trainRiding = true;
+  state.trainDoorsClosed = false;
+  state.trainProgress = 0;
+  state.trainArrived = false;
+  state.phase = 'train';
+  state.message = 'On BART toward 24th St. Doors closing — enjoy the ride.';
+  state.messageUntil = 6;
+  const { tick, ts } = eventContext();
+  emit({ type: 'boarded_train', tick, ts });
+  emit({ type: 'hud_message', tick, ts, text: state.message });
+  state.trainDoorAnim = 0;
+}
+
+function tickTrainDoors(state: GameState, dt: number) {
+  if (!state.trainRiding || state.trainDoorsClosed) return;
+  state.trainDoorAnim += dt;
+  if (state.trainDoorAnim >= 1.2 && !state.trainDoorsClosed) {
+    state.trainDoorsClosed = true;
+    const { tick, ts } = eventContext();
+    emit({ type: 'doors_closed', tick, ts });
+    emit({ type: 'ride_started', tick, ts });
+  }
+}
+
+function updateTrainRide(rt: GameRuntime, dt: number) {
+  const state = rt.state;
+  if (!state.trainDoorsClosed) return;
+  state.trainProgress += dt / rt.trainRideSeconds;
+  if (state.trainProgress >= 1 && !state.trainArrived) {
+    state.trainArrived = true;
+    const { tick, ts } = eventContext();
+    emit({ type: 'ride_arrived', tick, ts, destination: '24th_st' });
+    state.message = 'Arrival at 24th St — stubbed for this slice.';
+    state.messageUntil = 5;
+    emit({ type: 'hud_message', tick, ts, text: state.message });
+  }
+}
+
+function tryPhoto(rt: GameRuntime) {
+  const state = rt.state;
+  if (state.mapId !== '16th-plaza') {
+    const { tick, ts } = eventContext();
+    emit({ type: 'photo_blocked', tick, ts, reason: 'wrong_zone' });
+    state.message = 'Nothing to photograph here.';
+    state.messageUntil = 2;
+    return;
+  }
+  const mural = state.collectibles.find((c) => c.id === 'mural');
+  if (!mural) return;
+  const dx = mural.x - state.px;
+  const dz = mural.z - state.pz;
+  const d = Math.hypot(dx, dz);
+  if (d > 0.05) {
+    state.angle = Math.atan2(dz, dx);
+  }
+  const fx = Math.cos(state.angle);
+  const fz = Math.sin(state.angle);
+  const dot = d > 0.01 ? (fx * dx + fz * dz) / d : 1;
+  const maxPhotoDist = mural.id === 'mural' ? INTERACT_DIST * 2.8 : INTERACT_DIST * 1.5;
+  if (d > maxPhotoDist || dot < 0.35) {
+    const { tick, ts } = eventContext();
+    emit({ type: 'photo_blocked', tick, ts, reason: 'not_in_frame' });
+    state.message = 'Mural not in frame. Step closer on Bartlett Alley.';
+    state.messageUntil = 3;
+    return;
+  }
+  if (!mural.taken) {
+    mural.taken = true;
+    state.collect.photos.push('mural');
+    const { tick, ts } = eventContext();
+    emit({ type: 'photo_taken', tick, ts, subject: 'mural' });
+    if (!state.missionDone) {
+      state.missionDone = true;
+      state.phase = 'missionComplete';
+      emit({
+        type: 'mission_updated',
+        tick,
+        ts,
+        done: true,
+        phase: state.phase,
+      });
+    }
+    state.message = 'Mural captured!';
+    emit({ type: 'hud_message', tick, ts, text: state.message });
+    state.messageUntil = 4;
+  }
+}

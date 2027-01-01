@@ -21,6 +21,12 @@ async function withViewport(
     deviceScaleFactor: vp.deviceScaleFactor,
     hasTouch: vp.id.startsWith('mobile') || opts?.forceTouch === true,
   });
+  await context.addInitScript(() => {
+    Object.defineProperty(document.fonts, 'ready', {
+      get: () => Promise.resolve(),
+      configurable: true,
+    });
+  });
   if (vp.deviceScaleFactor === 1) {
     await context.addInitScript(() => {
       Object.defineProperty(window, 'devicePixelRatio', { get: () => 1, configurable: true });

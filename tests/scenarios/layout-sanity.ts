@@ -13,6 +13,8 @@ export const layoutSanity: ScenarioDef = {
     { type: 'assertMessageFitsBar' },
     { type: 'screenshot', name: 'post-start' },
     { type: 'assertMapOpaque' },
+    { type: 'action', name: 'toggleMap' },
+    { type: 'wait', ms: 80 },
     { type: 'screenshot', name: 'transit-map' },
   ],
 };

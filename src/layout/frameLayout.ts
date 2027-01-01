@@ -1,30 +1,16 @@
-import { VIEW_W, FRAME_H } from '../engine/constants.ts';
+import { FRAME_H, VIEW_H, VIEW_W } from '../config.ts';
 
-const INTEGER_FIT_MIN_FRACTION = 0.85;
-
-export function computeFrameScale(viewportW: number, viewportH: number): number {
-  const scaleW = viewportW / VIEW_W;
-  const scaleH = viewportH / FRAME_H;
-  const fit = Math.min(scaleW, scaleH);
-  // Narrow phones: fit width/height without clipping (fractional).
-  if (fit < 1) return fit;
-  const intFit = Math.floor(fit);
-  if (intFit >= 1 && intFit >= INTEGER_FIT_MIN_FRACTION * fit) return intFit;
-  return fit;
-}
-
-export function applyFrameSize(
-  frame: HTMLElement,
-  hudCanvas: HTMLCanvasElement,
-  viewportW: number,
-  viewportH: number,
-): number {
-  const scale = computeFrameScale(viewportW, viewportH);
-  const cssW = VIEW_W * scale;
-  const cssH = FRAME_H * scale;
-  frame.style.width = `${cssW}px`;
-  frame.style.height = `${cssH}px`;
-  hudCanvas.style.width = `${cssW}px`;
-  hudCanvas.style.height = `${cssH}px`;
-  return scale;
+export function applyFrameSize(frame: HTMLElement, hudCanvas: HTMLCanvasElement, vw: number, vh: number) {
+  const scale = Math.min(vw / VIEW_W, vh / FRAME_H);
+  const w = Math.floor(VIEW_W * scale);
+  const h = Math.floor(FRAME_H * scale);
+  frame.style.width = `${w}px`;
+  frame.style.height = `${h}px`;
+  hudCanvas.style.width = `${w}px`;
+  hudCanvas.style.height = `${h}px`;
+  const game = document.getElementById('game') as HTMLCanvasElement | null;
+  if (game) {
+    game.style.width = `${w}px`;
+    game.style.height = `${Math.floor((VIEW_W / VIEW_W) * (VIEW_H / FRAME_H) * h)}px`;
+  }
 }

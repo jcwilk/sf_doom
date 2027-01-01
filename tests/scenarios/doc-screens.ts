@@ -1,0 +1,37 @@
+import type { ScenarioDef } from '../harness/types.ts';
+
+/** Teleport shots for docs/screens across mobile viewports. */
+export const docScreens: ScenarioDef = {
+  id: 'doc-screens',
+  title: 'Documented viewport screenshots',
+  viewports: ['mobile-412', 'mobile-360'],
+  expectEvents: ['mission.started'],
+  steps: [
+    { type: 'reset', seed: 42 },
+    { type: 'dismissStart' },
+    { type: 'teleport', map: '16th-plaza', x: -10, y: 14, angle: -Math.PI / 2 },
+    { type: 'screenshot', name: 'street-mission' },
+    { type: 'teleport', map: '16th-plaza', x: 2, y: 4, angle: -0.4 },
+    { type: 'screenshot', name: 'plaza-kiosk' },
+    { type: 'teleport', map: '16th-plaza', x: -7.5, y: -8, angle: -Math.PI / 2 },
+    { type: 'screenshot', name: 'stairs-down' },
+    { type: 'teleport', map: '16th-plaza', x: 0, y: -12, angle: -Math.PI / 2 },
+    { type: 'screenshot', name: 'concourse-gates' },
+    { type: 'teleport', map: '16th-plaza', x: 0, y: -17, angle: Math.PI / 2 },
+    { type: 'screenshot', name: 'platform-train' },
+    { type: 'teleport', map: 'bart-car', x: 0, y: 0, angle: Math.PI },
+    { type: 'tick', dt: 0.05, times: 6 },
+    { type: 'screenshot', name: 'train-interior' },
+    { type: 'teleport', map: '16th-plaza', x: 5, y: 5, angle: Math.PI },
+    { type: 'screenshot', name: 'zombie-close' },
+    { type: 'action', name: 'toggleMap' },
+    { type: 'screenshot', name: 'transit-map' },
+    { type: 'action', name: 'toggleMap' },
+    { type: 'setTimeOfDay', t: 0.68 },
+    { type: 'tick', dt: 0.05, times: 3 },
+    { type: 'screenshot', name: 'dusk-plaza' },
+    { type: 'setTimeOfDay', t: 0.85 },
+    { type: 'tick', dt: 0.05, times: 3 },
+    { type: 'screenshot', name: 'night-plaza' },
+  ],
+};

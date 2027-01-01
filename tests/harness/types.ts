@@ -21,7 +21,7 @@ export type ScenarioStep =
   | { type: 'action'; name: 'interact' | 'photo' | 'toggleMap' }
   | {
       type: 'teleport';
-      map: '16th-plaza' | 'bart-car' | '24th-plaza';
+      map: '16th-plaza' | 'bart-car';
       x: number;
       y: number;
       angle?: number;
@@ -40,7 +40,8 @@ export type ScenarioStep =
   | { type: 'assertEventAbsent'; event: GameEventName }
   | { type: 'touchDrag'; dy: number; dx?: number; frames?: number; frameMs?: number }
   | { type: 'assertMoved'; minDist: number }
-  | { type: 'approach'; x: number; y: number; maxSteps?: number; within?: number };
+  | { type: 'approach'; x: number; y: number; maxSteps?: number; within?: number }
+  | { type: 'walkTo'; waypoint: string; maxTicks?: number };
 
 export interface ScenarioDef {
   id: string;

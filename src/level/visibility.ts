@@ -1,0 +1,129 @@
+import type { LevelLayer } from './layers.ts';
+import type { LevelMap, LevelSectorDef } from './types.ts';
+
+export interface VisibilityBounds {
+  layer?: LevelLayer;
+  centerX?: number;
+  centerY?: number;
+  centerZ?: number;
+  minX?: number;
+  maxX?: number;
+  minZ?: number;
+  maxZ?: number;
+}
+
+export interface VisibilityViewer {
+  px: number;
+  pz: number;
+  layer: LevelLayer;
+  mapId?: string;
+}
+
+/**
+ * Single source of truth for layer-scoped mesh visibility + cross-layer portal lookthrough.
+ * Shared by the Babylon renderer (`src/babylon/scene.ts`) and headless visibility checks (`src/sim/host.ts`).
+ */
+export function isLevelMeshVisible(
+  meta: VisibilityBounds | undefined,
+  viewer: VisibilityViewer,
+  inCar = viewer.mapId === 'bart-car' || viewer.layer === 'train',
+): boolean {
+  const meshLayer: LevelLayer = meta?.layer ?? 'street';
+  if (inCar || viewer.layer === 'train') {
+    return meshLayer === 'train';
+  }
+  if (viewer.layer === 'street') {
+    if (meshLayer === 'street') return true;
+    // Render underground mezzanine arrival hall from anywhere on the SW plaza / pit with sightline down the SW stairs.
+    if (
+      meshLayer === 'mezz' &&
+      viewer.px >= -46 &&
+      viewer.px <= -8 &&
+      viewer.pz >= -44 &&
+      viewer.pz <= -8
+    ) {
+      return true;
+    }
+    return false;
+  }
+  if (viewer.layer === 'mezz') {
+    if (meshLayer === 'mezz') return true;
+    // Keep subterranean SW tunnel steps visible when near the arrival passage so looking back shows stairs up.
+    if (
+      meshLayer === 'street' &&
+      viewer.px < -8 &&
+      viewer.pz < -20 &&
+      (meta?.centerY ?? 0) < -1.0 &&
+      (meta?.centerX ?? 0) < -14 &&
+      (meta?.centerZ ?? 0) < -22
+    ) {
+      return true;
+    }
+    // Seamless mezz -> platform stair transition: render platform deck, edges, walls & train from anywhere in
+    // the mezzanine before the stair opening can come into view (all platform geometry sits <= -9.8, 1.8m below
+    // the -8.0 mezzanine floor), excluding only the visual south-ascending stair core sharing the stairwell footprint.
+    if (meshLayer === 'platform' && viewer.pz > -22) {
+      const isSouthStairCore =
+        (meta?.minZ ?? -99) >= -2.05 &&
+        (meta?.maxZ ?? 99) <= 5.05 &&
+        (meta?.minX ?? -99) >= -1.85 &&
+        (meta?.maxX ?? 99) <= 1.85;
+      if (!isSouthStairCore) return true;
+    }
+    return false;
+  }
+  return meshLayer === viewer.layer;
+}
+
+export function isLevelPropVisible(
+  propLayer: LevelLayer,
+  propZ: number,
+  viewer: VisibilityViewer,
+  inCar = viewer.mapId === 'bart-car' || viewer.layer === 'train',
+): boolean {
+  if (inCar || viewer.layer === 'train') return propLayer === 'train';
+  if (propLayer === viewer.layer) return true;
+  if (
+    viewer.layer === 'street' &&
+    propLayer === 'mezz' &&
+    viewer.px >= -46 &&
+    viewer.px <= -8 &&
+    viewer.pz >= -44 &&
+    viewer.pz <= -8
+  ) {
+    return true;
+  }
+  if (viewer.layer === 'mezz' && propLayer === 'platform' && viewer.pz > -22 && propZ >= 5.0) {
+    return true;
+  }
+  return false;
+}
+
+export function sectorVisibilityBounds(map: LevelMap, sec: LevelSectorDef): VisibilityBounds {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  let sumX = 0;
+  let sumZ = 0;
+  for (const vi of sec.vertexIndices) {
+    const v = map.vertices[vi]!;
+    if (v.x < minX) minX = v.x;
+    if (v.x > maxX) maxX = v.x;
+    if (v.z < minZ) minZ = v.z;
+    if (v.z > maxZ) maxZ = v.z;
+    sumX += v.x;
+    sumZ += v.z;
+  }
+  const n = sec.vertexIndices.length || 1;
+  return {
+    layer: sec.layer,
+    minX,
+    maxX,
+    minZ,
+    maxZ,
+    centerX: sumX / n,
+    centerY: (sec.floor + sec.ceil) * 0.5,
+    centerZ: sumZ / n,
+  };
+}

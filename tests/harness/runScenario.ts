@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import * as fs from 'fs';
 import * as path from 'path';
 import type { GameEventName, ScenarioDef, ScenarioRunResult } from './types.ts';
@@ -66,7 +66,10 @@ export async function runScenario(
           await page.evaluate((input) => window.__sfdoom.setInput(input), step.input);
           break;
         case 'action':
-          await page.evaluate((name) => window.__sfdoom.action(name), step.name);
+          await page.evaluate((name) => {
+            window.__sfdoom.action(name);
+            window.__sfdoom.tick(1 / 60);
+          }, step.name);
           break;
         case 'teleport':
           await page.evaluate(
@@ -85,16 +88,35 @@ export async function runScenario(
           break;
         case 'screenshot': {
           const file = path.join(dir, `${step.name}.png`);
-          await page.screenshot({ path: file });
+          const b64 = await page.evaluate(() => {
+            const game = document.getElementById('game') as HTMLCanvasElement | null;
+            const hud = document.getElementById('hud') as HTMLCanvasElement | null;
+            if (!game || !hud) return null;
+            const out = document.createElement('canvas');
+            out.width = game.width;
+            out.height = game.height + hud.height;
+            const ctx = out.getContext('2d');
+            if (!ctx) return null;
+            ctx.drawImage(game, 0, 0);
+            ctx.drawImage(hud, 0, game.height);
+            return out.toDataURL('image/png').split(',')[1] ?? null;
+          });
+          if (!b64) throw new Error('screenshot export failed');
+          fs.writeFileSync(file, Buffer.from(b64, 'base64'));
           shots.push({ name: step.name, path: file });
           break;
         }
         case 'waitForEvent': {
-          const ok = await page.evaluate(
-            ({ event, timeoutMs }) => window.__sfdoom.waitForEvent(event, timeoutMs),
-            { event: step.event, timeoutMs: step.timeoutMs ?? 5000 },
-          );
-          if (!ok) throw new Error(`Timed out waiting for ${step.event}`);
+          const timeoutMs = step.timeoutMs ?? 5000;
+          try {
+            await expect
+              .poll(() => page.evaluate((ev) => window.__sfdoom.getEvents().includes(ev), step.event), {
+                timeout: timeoutMs,
+              })
+              .toBe(true);
+          } catch {
+            throw new Error(`Timed out waiting for ${step.event}`);
+          }
           break;
         }
         case 'dismissStart':
@@ -170,32 +192,47 @@ export async function runScenario(
           await page.waitForTimeout(120);
           break;
         }
+        case 'walkTo': {
+          const maxTicks = step.maxTicks ?? 3000;
+          await page.evaluate(
+            ({ waypoint, maxTicks }) => {
+              window.__sfdoom.walkTo(waypoint);
+              for (let i = 0; i < maxTicks; i++) {
+                window.__sfdoom.tick(1);
+                const walking = (window.__sfdoom.host as { isWalkingActive: () => boolean }).isWalkingActive();
+                if (!walking) break;
+              }
+            },
+            { waypoint: step.waypoint, maxTicks },
+          );
+          break;
+        }
         case 'approach': {
           const max = step.maxSteps ?? 120;
           const within = step.within ?? 1.75;
           for (let i = 0; i < max; i++) {
             const done = await page.evaluate(
-              ({ x, y, within }) => {
+              ({ x, z, within }) => {
                 const s = window.__sfdoom.getState();
                 const dx = x - s.px;
-                const dy = y - s.py;
-                const dist = Math.hypot(dx, dy);
+                const dz = z - s.pz;
+                const dist = Math.hypot(dx, dz);
                 if (dist < within) return true;
-                window.__sfdoom.setAngle(Math.atan2(dy, dx));
+                window.__sfdoom.setAngle(Math.atan2(dz, dx));
                 window.__sfdoom.setInput({ moveF: 1, turn: 0 });
                 window.__sfdoom.tick(0.05);
                 return false;
               },
-              { x: step.x, y: step.y, within },
+              { x: step.x, z: step.y, within },
             );
             if (done) break;
           }
           const dist = await page.evaluate(
-            ({ x, y }) => {
+            ({ x, z }) => {
               const s = window.__sfdoom.getState();
-              return Math.hypot(s.px - x, s.py - y);
+              return Math.hypot(s.px - x, s.pz - z);
             },
-            { x: step.x, y: step.y },
+            { x: step.x, z: step.y },
           );
           if (dist > within + 0.15) {
             throw new Error(`approach failed: still ${dist.toFixed(2)} from (${step.x},${step.y})`);

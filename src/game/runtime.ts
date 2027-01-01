@@ -1,4 +1,4 @@
-import type { GameState } from './gameState.ts';
+import type { GameState } from './state.ts';
 
 export interface GameInput {
   moveF: number;
@@ -15,25 +15,7 @@ export interface GameRuntime {
   input: GameInput;
   timeScale: number;
   trainRideSeconds: number;
-  lastTodBucket: number;
+  lastTodPeriod: number;
   zombieBumpCooldown: number;
-}
-
-export function createRuntime(state: GameState, fastTime: boolean): GameRuntime {
-  return {
-    state,
-    input: {
-      moveF: 0,
-      moveS: 0,
-      turn: 0,
-      interact: false,
-      photo: false,
-      mapToggle: false,
-      fastTime,
-    },
-    timeScale: 1,
-    trainRideSeconds: 7,
-    lastTodBucket: Math.floor(state.timeOfDay * 24),
-    zombieBumpCooldown: 0,
-  };
+  harnessClock: number;
 }

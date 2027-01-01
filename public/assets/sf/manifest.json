@@ -1,0 +1,435 @@
+{
+  "project": "sf_doom",
+  "palette": "Freedoom PLAYPAL (playpal.bin, 256 colors), no dither",
+  "assets": [
+    {
+      "name": "facade_mission_a",
+      "file": "facade_mission_a.png",
+      "size": [
+        192,
+        256
+      ],
+      "surface": "wall",
+      "tileable": false,
+      "notes": "Cream 3-story commercial block with ground-floor storefront. AI-generated from plaza reference photos."
+    },
+    {
+      "name": "facade_mission_b",
+      "file": "facade_mission_b.png",
+      "size": [
+        192,
+        256
+      ],
+      "surface": "wall",
+      "tileable": false,
+      "notes": "Brick building with arched windows. Sky replaced with dark slate backdrop. AI-generated from plaza_ml_2026."
+    },
+    {
+      "name": "facade_mission_c",
+      "file": "facade_mission_c.png",
+      "size": [
+        192,
+        256
+      ],
+      "surface": "wall",
+      "tileable": false,
+      "notes": "Gray Victorian/Edwardian mixed-use with bay windows and shop below. Sky replaced with dark slate. AI-generated from mission_st_story."
+    },
+    {
+      "name": "facade_mission_d",
+      "file": "facade_mission_d.png",
+      "size": [
+        192,
+        256
+      ],
+      "surface": "wall",
+      "tileable": false,
+      "notes": "Salmon 2-story stucco with striped awning storefront. Sky replaced with dark slate. AI-generated."
+    },
+    {
+      "name": "bart_entrance_mosaic",
+      "file": "bart_entrance_mosaic.png",
+      "size": [
+        256,
+        128
+      ],
+      "surface": "wall",
+      "tileable": false,
+      "notes": "Original tile-mosaic band in the style of the 16th St entrance mosaic, not a copy of the artwork. AI-generated from entrance_transitwiki."
+    },
+    {
+      "name": "bart_entrance_wall",
+      "file": "bart_entrance_wall.png",
+      "size": [
+        128,
+        128
+      ],
+      "surface": "wall",
+      "tileable": "xy",
+      "notes": "Gray concrete pit wall. The AI generation repeated the mosaic, so this was sampled from the concrete face in entrance_transitwiki.jpg, flattened, mirrored vertically, and made seamless."
+    },
+    {
+      "name": "railing_papel_picado",
+      "file": "railing_papel_picado.png",
+      "size": [
+        256,
+        128
+      ],
+      "surface": "masked wall",
+      "tileable": "x",
+      "notes": "Colorful cut-paper railing panel between blue posts. Magenta keyed to alpha, including pattern holes. AI-generated from entrance_transitwiki."
+    },
+    {
+      "name": "plaza_paving",
+      "file": "plaza_paving.png",
+      "size": [
+        128,
+        128
+      ],
+      "surface": "floor",
+      "tileable": "xy",
+      "notes": "Gray square plaza pavers. AI-generated."
+    },
+    {
+      "name": "sidewalk",
+      "file": "sidewalk.png",
+      "size": [
+        128,
+        128
+      ],
+      "surface": "floor",
+      "tileable": "xy",
+      "notes": "Concrete sidewalk slabs. AI-generated."
+    },
+    {
+      "name": "asphalt_road",
+      "file": "asphalt_road.png",
+      "size": [
+        128,
+        128
+      ],
+      "surface": "floor",
+      "tileable": "xy",
+      "notes": "Asphalt with a yellow center-line segment. AI-generated."
+    },
+    {
+      "name": "tactile_strip",
+      "file": "tactile_strip.png",
+      "size": [
+        128,
+        64
+      ],
+      "surface": "floor",
+      "tileable": "xy",
+      "notes": "Light-gray rectangular tactile pavers. The AI generation was a decorative woven panel, so this was drawn to match the plaza tactile strip in plaza_ml_sw.jpg."
+    },
+    {
+      "name": "platform_floor",
+      "file": "platform_floor.png",
+      "size": [
+        128,
+        128
+      ],
+      "surface": "floor",
+      "tileable": "xy",
+      "notes": "Red-brown brick-tile platform floor. AI-generated from platform photos."
+    },
+    {
+      "name": "platform_edge_yellow",
+      "file": "platform_edge_yellow.png",
+      "size": [
+        256,
+        64
+      ],
+      "surface": "floor strip",
+      "tileable": "x",
+      "notes": "Yellow tactile platform edge with truncated domes. AI-generated."
+    },
+    {
+      "name": "platform_ceiling",
+      "file": "platform_ceiling.png",
+      "size": [
+        128,
+        128
+      ],
+      "surface": "ceiling",
+      "tileable": "xy",
+      "notes": "White coffered grid with fluorescent strip. AI-generated."
+    },
+    {
+      "name": "station_wall_tile",
+      "file": "station_wall_tile.png",
+      "size": [
+        128,
+        128
+      ],
+      "surface": "wall",
+      "tileable": "xy",
+      "notes": "Light station tile panels. AI-generated."
+    },
+    {
+      "name": "station_wall_concrete",
+      "file": "station_wall_concrete.png",
+      "size": [
+        128,
+        128
+      ],
+      "surface": "wall",
+      "tileable": "xy",
+      "notes": "Board-formed brown-gray concrete. AI-generated."
+    },
+    {
+      "name": "sign_16th_st_mission",
+      "file": "sign_16th_st_mission.png",
+      "size": [
+        256,
+        36
+      ],
+      "surface": "sign",
+      "tileable": false,
+      "notes": "Black hanging sign, white text '16th St Mission' with arrows. Cropped tight. AI-generated."
+    },
+    {
+      "name": "stairs_step",
+      "file": "stairs_step.png",
+      "size": [
+        128,
+        128
+      ],
+      "surface": "stair",
+      "tileable": "xy",
+      "notes": "Brown stair treads and risers. AI-generated."
+    },
+    {
+      "name": "fare_gate",
+      "file": "fare_gate.png",
+      "size": [
+        256,
+        128
+      ],
+      "surface": "wall / prop",
+      "tileable": false,
+      "notes": "Front view of a BART fare-gate bank. AI-generated from gates_sfist."
+    },
+    {
+      "name": "bart_train_side",
+      "file": "bart_train_side.png",
+      "size": [
+        256,
+        64
+      ],
+      "surface": "train side",
+      "tileable": "x",
+      "notes": "Fleet of the Future side: white/silver, dark windows, doors, blue stripe. AI-generated."
+    },
+    {
+      "name": "bart_train_front",
+      "file": "bart_train_front.png",
+      "size": [
+        128,
+        128
+      ],
+      "surface": "train front",
+      "tileable": false,
+      "notes": "White train front with blue nose. Black background retained. AI-generated."
+    },
+    {
+      "name": "bart_train_interior_wall",
+      "file": "bart_train_interior_wall.png",
+      "size": [
+        256,
+        128
+      ],
+      "surface": "wall",
+      "tileable": "x",
+      "notes": "Interior wall: windows, blue seats, grab poles. AI-generated from bart_int_bi."
+    },
+    {
+      "name": "bart_train_floor",
+      "file": "bart_train_floor.png",
+      "size": [
+        128,
+        128
+      ],
+      "surface": "floor",
+      "tileable": "xy",
+      "notes": "Gray speckled train floor. AI-generated."
+    },
+    {
+      "name": "bart_train_ceiling",
+      "file": "bart_train_ceiling.png",
+      "size": [
+        128,
+        128
+      ],
+      "surface": "ceiling",
+      "tileable": "xy",
+      "notes": "White train ceiling with fluorescent strip. AI-generated."
+    },
+    {
+      "name": "zombie_a",
+      "file": "zombie_a.png",
+      "size": [
+        56,
+        128
+      ],
+      "surface": "sprite",
+      "tileable": false,
+      "notes": "Cartoon zombie in dark hoodie, one arm reaching. Hand-drawn pixel art; image generation quota was exhausted. Alpha background."
+    },
+    {
+      "name": "zombie_b",
+      "file": "zombie_b.png",
+      "size": [
+        56,
+        128
+      ],
+      "surface": "sprite",
+      "tileable": false,
+      "notes": "Cartoon zombie, red vest, yellow beanie, arms raised. Hand-drawn. Alpha background."
+    },
+    {
+      "name": "zombie_c",
+      "file": "zombie_c.png",
+      "size": [
+        56,
+        128
+      ],
+      "surface": "sprite",
+      "tileable": false,
+      "notes": "Cartoon zombie, teal shirt, shorts. Hand-drawn. Alpha background."
+    },
+    {
+      "name": "pedestrian_a",
+      "file": "pedestrian_a.png",
+      "size": [
+        56,
+        128
+      ],
+      "surface": "sprite",
+      "tileable": false,
+      "notes": "Pedestrian with paper bag. Hand-drawn from plaza crowd reference. Alpha background."
+    },
+    {
+      "name": "pedestrian_b",
+      "file": "pedestrian_b.png",
+      "size": [
+        56,
+        128
+      ],
+      "surface": "sprite",
+      "tileable": false,
+      "notes": "Pedestrian in orange jacket and cap. Hand-drawn. Alpha background."
+    },
+    {
+      "name": "pedestrian_c",
+      "file": "pedestrian_c.png",
+      "size": [
+        56,
+        128
+      ],
+      "surface": "sprite",
+      "tileable": false,
+      "notes": "Pedestrian in maroon jacket, long hair. Hand-drawn. Alpha background."
+    },
+    {
+      "name": "palm_tree",
+      "file": "palm_tree.png",
+      "size": [
+        84,
+        128
+      ],
+      "surface": "sprite",
+      "tileable": false,
+      "notes": "Palm tree. Hand-drawn from entrance palms. Crown is flatter and bushier than the real fan palms. Alpha background."
+    },
+    {
+      "name": "street_tree",
+      "file": "street_tree.png",
+      "size": [
+        56,
+        108
+      ],
+      "surface": "sprite",
+      "tileable": false,
+      "notes": "Street tree with iron guard. Hand-drawn from plaza_ml_sw. Alpha background."
+    },
+    {
+      "name": "bus_shelter",
+      "file": "bus_shelter.png",
+      "size": [
+        112,
+        80
+      ],
+      "surface": "sprite",
+      "tileable": false,
+      "notes": "Red wavy-roof bus shelter. Hand-drawn from plaza_ml_2026. Alpha background."
+    },
+    {
+      "name": "trash_can",
+      "file": "trash_can.png",
+      "size": [
+        48,
+        64
+      ],
+      "surface": "sprite",
+      "tileable": false,
+      "notes": "Metal trash can. Hand-drawn. Alpha background."
+    },
+    {
+      "name": "newspaper_box",
+      "file": "newspaper_box.png",
+      "size": [
+        41,
+        64
+      ],
+      "surface": "sprite",
+      "tileable": false,
+      "notes": "Blue newspaper box. Hand-drawn. Alpha background."
+    },
+    {
+      "name": "streetlight_blue",
+      "file": "streetlight_blue.png",
+      "size": [
+        36,
+        120
+      ],
+      "surface": "sprite",
+      "tileable": false,
+      "notes": "Blue streetlight pole with small sign. Hand-drawn. Alpha background."
+    },
+    {
+      "name": "clipper_card",
+      "file": "clipper_card.png",
+      "size": [
+        70,
+        48
+      ],
+      "surface": "sprite / pickup",
+      "tileable": false,
+      "notes": "Blue transit card pickup with a chip and abstract waves, not the official Clipper logo. Hand-drawn. Alpha background."
+    },
+    {
+      "name": "phone_hand",
+      "file": "phone_hand.png",
+      "size": [
+        64,
+        96
+      ],
+      "surface": "HUD sprite",
+      "tileable": false,
+      "notes": "Smartphone held by a hand, for bottom-right HUD. Hand-drawn. Alpha background."
+    },
+    {
+      "name": "mural_balmy",
+      "file": "mural_balmy.png",
+      "size": [
+        256,
+        144
+      ],
+      "surface": "wall",
+      "tileable": false,
+      "notes": "Original Mission-style mural: sun, hills, two figures, birds. Not a copy of any Balmy Alley mural. Hand-drawn."
+    }
+  ]
+}

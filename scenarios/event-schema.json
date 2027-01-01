@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SfDoomSimEvent",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "type",
+        "tick",
+        "ts"
+      ],
+      "properties": {
+        "type": {
+          "const": "player_moved"
+        },
+        "tick": {
+          "type": "integer"
+        },
+        "ts": {
+          "type": "number"
+        },
+        "x": {
+          "type": "number"
+        },
+        "z": {
+          "type": "number"
+        },
+        "yaw": {
+          "type": "number"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "type",
+        "tick",
+        "ts",
+        "area"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "entered_area",
+            "left_area"
+          ]
+        },
+        "tick": {
+          "type": "integer"
+        },
+        "ts": {
+          "type": "number"
+        },
+        "area": {
+          "enum": [
+            "street_mission",
+            "plaza_16th",
+            "stairs_16th",
+            "concourse_16th",
+            "platform_16th",
+            "train_car",
+            "nav_volume"
+          ]
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "type",
+        "tick",
+        "ts"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "collision",
+            "stairs_step",
+            "collectible_picked",
+            "zombie_bump",
+            "photo_taken",
+            "photo_blocked",
+            "boarded_train",
+            "doors_closed",
+            "ride_started",
+            "ride_arrived",
+            "map_opened",
+            "map_closed",
+            "time_of_day_changed",
+            "mission_updated",
+            "mission_started",
+            "hud_message",
+            "near_wall",
+            "low_ceiling",
+            "stair_clearance",
+            "culled_in_view",
+            "visibility_ok",
+            "warning",
+            "error"
+          ]
+        },
+        "tick": {
+          "type": "integer"
+        },
+        "ts": {
+          "type": "number"
+        }
+      }
+    }
+  ]
+}

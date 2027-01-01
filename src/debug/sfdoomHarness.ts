@@ -1,39 +1,45 @@
-import type { GameState } from '../game/gameState.ts';
+import { FRAME_H, STATUS_H, VIEW_H, VIEW_W } from '../config.ts';
+import type { MapZone } from '../config.ts';
+import type { AreaName, SimEvent, SimEventType } from '../events/catalog.ts';
 import {
-  createInitialState,
-  resetGame,
-  teleport,
-  reset16thZombies,
-  updateGame,
-  setHarnessClock,
-  type Phase,
-} from '../game/gameState.ts';
-import { clearEvents, emit, getEvents, type GameEventName } from '../game/events.ts';
-import { setSeed, getSeed } from '../game/rng.ts';
+  clearEvents,
+  eventsSnapshot,
+  getEvents,
+  getSimEvents,
+  addEventSink,
+  type GameEventName,
+} from '../game/events.ts';
 import type { GameRuntime } from '../game/runtime.ts';
-import { ALL_MAPS } from '../maps/maps.ts';
-import { VIEW_W, VIEW_H, STATUS_H, FRAME_H } from '../engine/constants.ts';
 import {
   activePhoneRect,
+  layoutMessageLines,
+  hudMessageFont,
   messageBarRect,
-  MESSAGE_BAR_W,
   rectsIntersect,
-  type Rect,
-} from '../layout/viewOverlays.ts';
-import { layoutMessageLines, hudMessageFont } from '../layout/messageLayout.ts';
+  MESSAGE_BAR_W,
+} from '../hud/drawHud.ts';
+import type { GameScene } from '../babylon/scene.ts';
+import { SimHost } from '../sim/host.ts';
+import { getScenario } from '../../scenarios/registry.ts';
+import type { ScenarioDef } from '../../scenarios/types.ts';
+import { executeScenarioStep } from '../sim/scenarioStep.ts';
+import { SIM_DT } from '../sim/constants.ts';
 
 export interface SfDoomPublicState {
+  tick: number;
   mapId: string;
+  area: AreaName | null;
   px: number;
   py: number;
+  pz: number;
   angle: number;
   missionDone: boolean;
   trainArrived: boolean;
   trainProgress: number;
   transitMapOpen: boolean;
   timeOfDay: number;
-  collect: GameState['collect'];
-  phase: Phase;
+  collect: { tickets: number; photos: string[] };
+  phase: string;
 }
 
 export interface LayoutMetrics {
@@ -54,117 +60,243 @@ export interface LayoutMetrics {
 export interface SfDoomApi {
   ready: boolean;
   seed: number;
+  events: readonly SimEvent[];
   setSeed: (n: number) => void;
   getEvents: () => GameEventName[];
+  getStructuredEvents: () => SimEvent[];
   clearEvents: () => void;
   getState: () => SfDoomPublicState;
   reset: (seed?: number) => void;
+  load: (scenarioName: string | ScenarioDef) => ScenarioRunSummary;
   dismissStart: () => void;
-  teleport: (mapId: keyof typeof ALL_MAPS, x: number, y: number, angle?: number) => void;
+  setAutoLoop: (enabled: boolean) => void;
+  teleport: (
+    target: AreaName | MapZone | { x: number; z: number; yaw?: number; layer?: import('../level/layers.ts').LevelLayer },
+    x?: number,
+    y?: number,
+    angle?: number,
+  ) => void;
+  walkTo: (waypointId: string) => void;
+  isWalkingActive: () => boolean;
   setTimeScale: (scale: number) => void;
   setTimeOfDay: (t: number) => void;
   setTrainRideSeconds: (sec: number) => void;
-  tick: (dtSeconds: number) => void;
+  tick: (nOrDt: number) => void;
+  tickWalk: (maxTicks: number) => boolean;
+  runUntil: (predicate: (events: readonly SimEvent[]) => boolean, maxTicks: number) => boolean;
   advanceHarnessClock: (sec: number) => void;
   action: (name: 'interact' | 'photo' | 'toggleMap') => void;
   setInput: (partial: Partial<GameRuntime['input']>) => void;
   setAngle: (rad: number) => void;
+  setYaw: (rad: number) => void;
   setMessage: (text: string, seconds?: number) => void;
+  expectEvent: (type: SimEventType) => boolean;
   waitForEvent: (event: GameEventName, timeoutMs?: number) => Promise<boolean>;
   getLayoutMetrics: () => LayoutMetrics;
-  getOverlayLayout: () => { message: Rect; phone: Rect; intersects: boolean };
+  getOverlayLayout: () => {
+    message: ReturnType<typeof messageBarRect>;
+    phone: ReturnType<typeof activePhoneRect>;
+    intersects: boolean;
+  };
   getMessageLayout: () => { fits: boolean; lines: string[]; message: string };
   sampleHudPixel: (x: number, y: number) => [number, number, number, number];
+  host: SimHost;
+}
+
+export interface ScenarioRunSummary {
+  id: string;
+  pass: boolean;
+  missingEvents: SimEventType[];
+  forbiddenSeen: SimEventType[];
+  errors: string[];
 }
 
 export function installSfDoomHarness(
-  rt: GameRuntime,
-  onTick?: () => void,
-  dom?: {
+  host: SimHost,
+  gs: GameScene,
+  renderAndPaint: () => void,
+  dom: {
     hudCanvas: HTMLCanvasElement;
     frame: HTMLElement;
     dismissStart: () => void;
+    setAutoLoop?: (enabled: boolean) => void;
   },
 ): SfDoomApi {
-  let clock = 1000;
+  const syncRender = () => {
+    gs.syncFromState(host.rt.state);
+    renderAndPaint();
+  };
 
-  const api: SfDoomApi = {
+  const eventBuf: SimEvent[] = [];
+  addEventSink((line) => {
+    try {
+      eventBuf.push(JSON.parse(line) as SimEvent);
+    } catch {
+      /* ignore */
+    }
+  });
+  (window as unknown as { __sfdoomEvents?: SimEvent[] }).__sfdoomEvents = eventBuf;
+
+  return {
     ready: true,
+    host,
+    get events() {
+      return getSimEvents();
+    },
     get seed() {
-      return getSeed();
+      return host.getState().seed;
     },
     setSeed(n: number) {
-      setSeed(n);
+      host.setSeed(n);
+      syncRender();
     },
     getEvents,
+    getStructuredEvents: () => [...getSimEvents()],
     clearEvents,
     getState() {
-      const s = rt.state;
+      const s = host.getState();
       return {
+        tick: s.tick,
         mapId: s.mapId,
+        area: s.area,
         px: s.px,
         py: s.py,
-        angle: s.angle,
-        missionDone: s.missionDone,
-        trainArrived: s.trainArrived,
-        trainProgress: s.trainProgress,
+        pz: s.pz,
+        angle: s.yaw,
+        missionDone: s.mission.done,
+        trainArrived: s.train.arrived,
+        trainProgress: s.train.progress,
         transitMapOpen: s.transitMapOpen,
         timeOfDay: s.timeOfDay,
-        collect: { ...s.collect, photos: [...s.collect.photos], signs: [...s.collect.signs] },
-        phase: s.phase,
+        collect: s.inventory,
+        phase: s.mission.phase,
       };
     },
     reset(seed = 42) {
+      host.reset(seed, host.rt.input.fastTime);
+      syncRender();
+    },
+    load(scenarioNameOrDef) {
+      const def =
+        typeof scenarioNameOrDef === 'string'
+          ? getScenario(scenarioNameOrDef)
+          : scenarioNameOrDef;
       clearEvents();
-      clock = 1000;
-      setHarnessClock(clock);
-      resetGame(rt, seed, rt.input.fastTime);
+      host.setSeed(def.seed ?? 42);
+      const maxTicks = def.maxTicks ?? 5000;
+      const ticksRun = { n: 0 };
+      const errors: string[] = [];
+      for (const step of def.steps) {
+        if (ticksRun.n >= maxTicks) break;
+        const err = executeScenarioStep(host, step, maxTicks, ticksRun);
+        if (err) errors.push(err);
+      }
+      syncRender();
+      const types = eventsSnapshot().map((e) => e.type);
+      const missing = def.expectEvents?.filter((t) => !types.includes(t)) ?? [];
+      const forbiddenSeen = def.forbidEvents?.filter((t) => types.includes(t)) ?? [];
+      return {
+        id: def.id,
+        pass: missing.length === 0 && forbiddenSeen.length === 0 && errors.length === 0,
+        missingEvents: missing,
+        forbiddenSeen,
+        errors,
+      };
     },
     dismissStart() {
-      dom?.dismissStart();
+      dom.dismissStart();
     },
-    teleport(mapId, x, y, angle = 0) {
-      teleport(rt.state, mapId, x, y, angle);
-      if (mapId === '16th-plaza') reset16thZombies(rt.state);
+    setAutoLoop(enabled: boolean) {
+      dom.setAutoLoop?.(enabled);
+    },
+    teleport(target, x?, y?, angle = 0) {
+      if (typeof target === 'object' && target !== null && 'x' in target) {
+        host.teleportAreaOrPos(target);
+      } else if (typeof target === 'string') {
+        const areas: AreaName[] = [
+          'street_mission',
+          'plaza_16th',
+          'stairs_16th',
+          'concourse_16th',
+          'platform_16th',
+          'train_car',
+          'nav_volume',
+        ];
+        if (areas.includes(target as AreaName)) {
+          host.teleportAreaOrPos(target as AreaName);
+        } else if (x !== undefined && y !== undefined) {
+          host.teleportXYZ(x, y, angle, target as MapZone);
+        }
+      }
+      syncRender();
+    },
+    walkTo(waypointId: string) {
+      host.walkTo(waypointId);
+    },
+    isWalkingActive() {
+      return host.isWalkingActive();
     },
     setTimeScale(scale: number) {
-      rt.timeScale = Math.max(0, scale);
+      host.setTimeScale(scale);
     },
     setTimeOfDay(t: number) {
-      rt.state.timeOfDay = ((t % 1) + 1) % 1;
-      rt.lastTodBucket = Math.floor(rt.state.timeOfDay * 24);
+      host.setTimeOfDay(t);
+      syncRender();
     },
     setTrainRideSeconds(sec: number) {
-      rt.trainRideSeconds = Math.max(0.5, sec);
+      host.setTrainRideSeconds(sec);
     },
-    tick(dtSeconds: number) {
-      updateGame(rt, dtSeconds);
-      onTick?.();
+    tick(nOrDt: number) {
+      if (nOrDt > 0 && nOrDt < 1) {
+        const n = Math.max(1, Math.round(nOrDt / SIM_DT));
+        host.tick(n);
+      } else {
+        host.tick(Math.max(1, Math.round(nOrDt)));
+      }
+      syncRender();
+    },
+    tickWalk(maxTicks: number) {
+      for (let i = 0; i < maxTicks; i++) {
+        if (!host.isWalkingActive()) {
+          syncRender();
+          return false;
+        }
+        host.tickOnce();
+      }
+      syncRender();
+      return host.isWalkingActive();
+    },
+    runUntil(predicate, maxTicks) {
+      const ok = host.runUntil(predicate, maxTicks);
+      syncRender();
+      return ok;
     },
     advanceHarnessClock(sec: number) {
-      clock += sec;
-      setHarnessClock(clock);
+      host.rt.harnessClock += sec * 1000;
     },
     action(name) {
-      const pulses = name === 'toggleMap' ? 1 : 4;
-      for (let i = 0; i < pulses; i++) {
-        if (name === 'interact') rt.input.interact = true;
-        if (name === 'photo') rt.input.photo = true;
-        if (name === 'toggleMap') rt.input.mapToggle = true;
-        updateGame(rt, 1 / 60);
-        onTick?.();
-      }
+      host.action(name);
+      host.tick(3);
+      syncRender();
     },
     setInput(partial) {
-      Object.assign(rt.input, partial);
+      host.setInput(partial);
     },
     setAngle(rad: number) {
-      rt.state.angle = rad;
+      host.rt.state.angle = rad;
+      syncRender();
+    },
+    setYaw(rad: number) {
+      host.rt.state.angle = rad;
+      syncRender();
     },
     setMessage(text: string, seconds = 4) {
-      rt.state.message = text;
-      rt.state.messageUntil = seconds;
-      onTick?.();
+      host.rt.state.message = text;
+      host.rt.state.messageUntil = seconds;
+      syncRender();
+    },
+    expectEvent(type: SimEventType) {
+      return getSimEvents().some((e) => e.type === type);
     },
     waitForEvent(event, timeoutMs = 5000) {
       if (getEvents().includes(event)) return Promise.resolve(true);
@@ -184,8 +316,8 @@ export function installSfDoomHarness(
     getLayoutMetrics() {
       const vw = window.innerWidth;
       const vh = window.innerHeight;
-      const frameRect = dom?.frame.getBoundingClientRect();
-      const hudRect = dom?.hudCanvas.getBoundingClientRect();
+      const frameRect = dom.frame.getBoundingClientRect();
+      const hudRect = dom.hudCanvas.getBoundingClientRect();
       const gameEl = document.getElementById('game');
       const gameStyle = gameEl ? getComputedStyle(gameEl) : null;
       const hintEl = document.getElementById('click-lock-hint');
@@ -199,9 +331,7 @@ export function installSfDoomHarness(
           frameRect.bottom > vh + 1 ||
           frameRect.left < -1 ||
           frameRect.top < -1);
-      const sample: [number, number, number, number] = dom
-        ? sampleCanvas(dom.hudCanvas, 24, VIEW_H + 26)
-        : [0, 0, 0, 255];
+      const sample = sampleCanvas(dom.hudCanvas, 24, VIEW_H + 11);
       const scale = fw > 0 ? fw / VIEW_W : 1;
       return {
         viewportW: vw,
@@ -219,19 +349,15 @@ export function installSfDoomHarness(
       };
     },
     sampleHudPixel(x, y) {
-      if (!dom) return [0, 0, 0, 255];
       return sampleCanvas(dom.hudCanvas, x, y);
     },
     getOverlayLayout() {
       const message = messageBarRect();
-      const phone = activePhoneRect(rt.state.phoneRaised);
+      const phone = activePhoneRect(host.rt.state.phoneRaised);
       return { message, phone, intersects: rectsIntersect(message, phone) };
     },
     getMessageLayout() {
-      const message = rt.state.message;
-      if (!dom?.hudCanvas) {
-        return { fits: true, lines: [], message };
-      }
+      const message = host.rt.state.message;
       const ctx = dom.hudCanvas.getContext('2d');
       if (!ctx) return { fits: true, lines: [], message };
       ctx.font = hudMessageFont();
@@ -239,42 +365,21 @@ export function installSfDoomHarness(
       return { fits: laid.fits, lines: laid.lines, message };
     },
   };
-
-  return api;
 }
 
-function sampleCanvas(canvas: HTMLCanvasElement, x: number, y: number): LayoutMetrics['statusBarSample'] {
+function sampleCanvas(
+  canvas: HTMLCanvasElement,
+  x: number,
+  y: number,
+): [number, number, number, number] {
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) return [0, 0, 0, 0];
-  const ix = Math.floor(x);
-  const iy = Math.floor(y);
-  const d = ctx.getImageData(ix, iy, 1, 1).data;
+  const d = ctx.getImageData(Math.floor(x), Math.floor(y), 1, 1).data;
   return [d[0], d[1], d[2], d[3]];
-}
-
-export function bootHarnessState(seed: number, fastTime: boolean): GameRuntime {
-  const state = createInitialState(seed, fastTime);
-  return {
-    state,
-    input: {
-      moveF: 0,
-      moveS: 0,
-      turn: 0,
-      interact: false,
-      photo: false,
-      mapToggle: false,
-      fastTime,
-    },
-    timeScale: 1,
-    trainRideSeconds: 7,
-    lastTodBucket: Math.floor(state.timeOfDay * 24),
-    zombieBumpCooldown: 0,
-  };
 }
 
 export function startMissionEvents() {
   clearEvents();
-  emit('mission.started');
 }
 
 export { VIEW_H, STATUS_H, FRAME_H };
