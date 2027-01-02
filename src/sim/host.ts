@@ -680,13 +680,12 @@ export class SimHost {
         verifyTarget(
           'ne_pit',
           [
-            'ne_pit_st1_0',
-            'ne_pit_st1_3',
-            'ne_pit_st1_5',
+            'ne_pit_0',
+            'ne_pit_4',
+            'ne_pit_9',
             'ne_tunnel_0',
             'ne_tunnel_5',
             'ne_tunnel_9',
-            'ne_plaza_cov_s',
           ],
           ['ne_tunnel_0', 'ne_tunnel_4', 'ne_tunnel_9'],
         );

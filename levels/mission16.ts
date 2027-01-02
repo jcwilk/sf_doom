@@ -97,102 +97,79 @@ export function mission16Map(): BuiltLevel {
     layer: 'street',
   });
 
-  // NE Entrance Pit (OSM ~x 21.1–33.7, z 18.0–26.7): open top on the EAST, descends WEST; 3 parallel lanes.
+  // NE Entrance Pit (OSM ~x 21.1–33.7, z 18.0–26.7): open top on the EAST, descends WEST into centered covered flight.
   const NE_X_E = 33.7;
   const NE_X_OPEN_W = 21.1;
   const NE_Z_S = 18.0;
   const NE_Z_N = 26.7;
-  /** Walkable stair lanes (st1/st2); covered flight uses this south edge so pathing avoids the south pit wall. */
-  const NE_Z_WALK_S = 21.0;
   A.rect('ne_plaza_ne_rim', 12.4, NE_Z_N, NE_X_E, 27, 0.15, 18, 'plaza_paver', 'plaza_paver', 'plaza', {
     sky: true,
     layer: 'street',
   });
-  const neLanes = [
-    { id: 'esc', z0: NE_Z_S, z1: 21.0, walk: false },
-    { id: 'st1', z0: 21.0, z1: 23.4, walk: true },
-    { id: 'st2', z0: 23.4, z1: NE_Z_N, walk: true },
-  ] as const;
   const neOpenFloors = [-0.25, -0.65, -1.05, -1.63, -2.21, -2.79, -3.37, -3.95, -4.53, -5.11] as const;
   const neOpenSteps = neOpenFloors.length;
   const neOpenW = (NE_X_E - NE_X_OPEN_W) / neOpenSteps;
-  for (const lane of neLanes) {
-    for (let i = 0; i < neOpenSteps; i++) {
-      const x1 = NE_X_E - i * neOpenW;
-      const x0 = x1 - neOpenW;
-      const fl = neOpenFloors[i]!;
-      const isFirst = i === 0;
-      const isLast = i === neOpenSteps - 1;
-      const walls: NonNullable<Parameters<typeof A.rect>[10]>['walls'] = [];
-      if (lane.id === 'esc') {
-        walls.push({
-          edge: 0,
-          lowerTex: 'bart_entrance_wall',
-          portalTex: 'railing_papel_picado',
-          midY0: 0.15,
-          midY1: 1.35,
-          blocking: true,
-        });
-        walls.push({ edge: 2, lowerTex: 'bart_entrance_wall', blocking: true });
-      } else if (lane.id === 'st1') {
-        walls.push({ edge: 0, lowerTex: 'bart_entrance_wall', blocking: true });
-        walls.push({ edge: 2, lowerTex: 'bart_entrance_wall', blocking: true });
-      } else {
-        walls.push({ edge: 0, lowerTex: 'bart_entrance_wall', blocking: true });
-        walls.push({
-          edge: 2,
-          lowerTex: 'bart_entrance_wall',
-          portalTex: 'railing_papel_picado',
-          midY0: 0.15,
-          midY1: 1.35,
-          blocking: true,
-        });
-      }
-      if (isFirst) walls.push({ edge: 1, openSky: true, blocking: false });
-      if (isLast && lane.walk) {
-        walls.push({
-          edge: 3,
-          upperTex: 'bart_entrance_mosaic',
-          fit: true,
-          portalTex: 'railing_papel_picado',
-          midY0: 0.15,
-          midY1: 1.35,
-          blocking: false,
-        });
-      }
-      if (!lane.walk) {
-        walls.push({ edge: 1, lowerTex: 'concrete_station', blocking: true });
-        walls.push({ edge: 3, lowerTex: 'concrete_station', blocking: true });
-      }
-      A.rect(
-        `ne_pit_${lane.id}_${i}`,
-        x0,
-        lane.z0,
-        x1,
-        lane.z1,
-        fl,
-        0.15,
-        'stairs_step_plaza',
-        'bart_entrance_wall',
-        'stairs',
-        {
-          sky: true,
-          layer: 'street',
-          floorRot: Math.PI / 2,
-          light: isLast ? 1.05 : 0.98 - i * 0.008,
-          walls,
-        },
-      );
-    }
+  for (let i = 0; i < neOpenSteps; i++) {
+    const x1 = NE_X_E - i * neOpenW;
+    const x0 = x1 - neOpenW;
+    const fl = neOpenFloors[i]!;
+    const isFirst = i === 0;
+    const isLast = i === neOpenSteps - 1;
+    A.rect(
+      `ne_pit_${i}`,
+      x0,
+      NE_Z_S,
+      x1,
+      NE_Z_N,
+      fl,
+      0.15,
+      'stairs_step_plaza',
+      'bart_entrance_wall',
+      'stairs',
+      {
+        sky: true,
+        layer: 'street',
+        floorRot: Math.PI / 2,
+        light: isLast ? 1.05 : 0.98 - i * 0.008,
+        walls: [
+          {
+            edge: 0,
+            lowerTex: 'bart_entrance_wall',
+            portalTex: 'railing_papel_picado',
+            midY0: 0.15,
+            midY1: 1.35,
+            blocking: true,
+          },
+          {
+            edge: 2,
+            lowerTex: 'bart_entrance_wall',
+            portalTex: 'railing_papel_picado',
+            midY0: 0.15,
+            midY1: 1.35,
+            blocking: true,
+          },
+          ...(isFirst ? [{ edge: 1, openSky: true, blocking: false }] : []),
+          ...(isLast
+            ? [
+                {
+                  edge: 3,
+                  upperTex: 'bart_entrance_mosaic' as const,
+                  fit: true,
+                  portalTex: 'railing_papel_picado' as const,
+                  portalFit: false,
+                  midY0: 0.15,
+                  midY1: 1.35,
+                  blocking: false,
+                },
+              ]
+            : []),
+        ],
+      },
+    );
   }
-  // Covered lower flight west x=21.1→12.4 under plaza deck (gentle 0.32 slope so treads & landing stay in view).
+  // Covered lower flight west x=21.1→12.4 under full-width plaza deck (gentle 0.32 slope so treads & landing stay in view).
   const NE_TUNNEL_X_E = 21.1;
   const NE_TUNNEL_X_W = 12.4;
-  // Plaza roof fill south of walkable pit band (no hole beside the covered flight mouth).
-  A.rect('ne_plaza_cov_s', NE_TUNNEL_X_W, 18, NE_TUNNEL_X_E, NE_Z_WALK_S, 0.15, 18, 'plaza_paver', 'plaza_paver', 'plaza', {
-    sky: true,
-    layer: 'street',
-  });
   const neCovSteps = 10;
   const neCovW = (NE_TUNNEL_X_E - NE_TUNNEL_X_W) / neCovSteps;
   const neCeilSlope = { axis: 'x' as const, c0: NE_TUNNEL_X_E, y0: -1.70, c1: NE_TUNNEL_X_W, y1: -3.20 };
@@ -203,8 +180,8 @@ export function mission16Map(): BuiltLevel {
     const isFirst = i === 0;
     const isLast = i === neCovSteps - 1;
     if (isLast) {
-      // Split final step into 3 Z bands so the overhead east-facing BART sign hangs cleanly at the x=12.4 stair mouth.
-      A.rect(`ne_tunnel_${i}_s`, x0, NE_Z_WALK_S, x1, 21.8, fl, -3.2, 'stairs_step_plaza', 'platform_ceiling', 'stairs', {
+      // Split final step symmetrically into 3 Z bands so the overhead east-facing BART sign hangs centered at x=12.4.
+      A.rect(`ne_tunnel_${i}_s`, x0, NE_Z_S, x1, 20.35, fl, -3.2, 'stairs_step_plaza', 'platform_ceiling', 'stairs', {
         sky: false,
         layer: 'street',
         floorRot: Math.PI / 2,
@@ -217,7 +194,7 @@ export function mission16Map(): BuiltLevel {
           { edge: 3, openSky: true, blocking: false },
         ],
       });
-      A.rect(`ne_tunnel_${i}`, x0, 21.8, x1, 25.8, fl, -3.2, 'stairs_step_plaza', 'platform_ceiling', 'stairs', {
+      A.rect(`ne_tunnel_${i}`, x0, 20.35, x1, 24.35, fl, -3.2, 'stairs_step_plaza', 'platform_ceiling', 'stairs', {
         sky: false,
         layer: 'street',
         floorRot: Math.PI / 2,
@@ -239,7 +216,7 @@ export function mission16Map(): BuiltLevel {
           },
         ],
       });
-      A.rect(`ne_tunnel_${i}_n`, x0, 25.8, x1, NE_Z_N, fl, -3.2, 'stairs_step_plaza', 'platform_ceiling', 'stairs', {
+      A.rect(`ne_tunnel_${i}_n`, x0, 24.35, x1, NE_Z_N, fl, -3.2, 'stairs_step_plaza', 'platform_ceiling', 'stairs', {
         sky: false,
         layer: 'street',
         floorRot: Math.PI / 2,
@@ -254,7 +231,7 @@ export function mission16Map(): BuiltLevel {
       });
       continue;
     }
-    A.rect(`ne_tunnel_${i}`, x0, NE_Z_WALK_S, x1, NE_Z_N, fl, -3.2, 'stairs_step_plaza', 'platform_ceiling', 'stairs', {
+    A.rect(`ne_tunnel_${i}`, x0, NE_Z_S, x1, NE_Z_N, fl, -3.2, 'stairs_step_plaza', 'platform_ceiling', 'stairs', {
       sky: false,
       layer: 'street',
       floorRot: Math.PI / 2,
@@ -493,22 +470,20 @@ export function mission16Map(): BuiltLevel {
       { edge: 2, middleTex: 'station_wall_tile' },
     ],
   });
-  // Solid tiled pier closing z=18..21 south of the NE stair mouth (no floor/wall void beside stairs).
-  A.rect('mezz_ne_portal_pier', 12.4, 18.0, 13.25, NE_Z_WALK_S, -3.2, -3.2, 'station_wall_tile', 'platform_ceiling', 'concourse', {
-    layer: 'mezz',
-    light: 0.95,
-    walls: [
-      { edge: 0, lowerTex: 'station_wall_tile', blocking: true },
-      { edge: 1, lowerTex: 'station_wall_tile', blocking: true },
-      { edge: 2, lowerTex: 'station_wall_tile', blocking: true },
-      { edge: 3, lowerTex: 'station_wall_tile', blocking: true },
-    ],
-  });
-  // Continuous arrival portal x=12.4–13.25, z=21.0–27.0 seamlessly joining landing, connector, and north corridor.
-  A.rect('mezz_ne_portal', 12.4, NE_Z_WALK_S, 13.25, 27.0, -8, -3.2, 'platform_floor', 'platform_ceiling', 'concourse', {
+  // Continuous full-width arrival portal x=12.4–13.25, z=18.0–27.0 joining landing, connector, and north corridor.
+  A.rect('mezz_ne_portal', 12.4, 18.0, 13.25, 27.0, -8, -3.2, 'platform_floor', 'platform_ceiling', 'concourse', {
     layer: 'mezz',
     light: 0.97,
     walls: [
+      {
+        edge: 0,
+        middleTex: 'station_wall_tile',
+        lowerTex: 'station_wall_tile',
+        upperTex: 'station_wall_tile',
+        portalTex: 'station_wall_tile',
+        midDoubleSided: false,
+        blocking: true,
+      },
       { edge: 1, blocking: false },
       { edge: 2, blocking: false },
       { edge: 3, blocking: false },
@@ -969,7 +944,7 @@ export function mission16Map(): BuiltLevel {
     toLayer: 'mezz',
     minX: NE_PORTAL_STREET_MIN_X,
     maxX: NE_PORTAL_STREET_MAX_X,
-    minZ: NE_Z_WALK_S,
+    minZ: NE_Z_S,
     maxZ: NE_Z_N,
     maxY: -3.0,
   });
@@ -979,7 +954,7 @@ export function mission16Map(): BuiltLevel {
     toLayer: 'street',
     minX: NE_PORTAL_MEZZ_MIN_X,
     maxX: NE_PORTAL_MEZZ_MAX_X,
-    minZ: NE_Z_WALK_S,
+    minZ: NE_Z_S,
     maxZ: 24.5,
   });
 

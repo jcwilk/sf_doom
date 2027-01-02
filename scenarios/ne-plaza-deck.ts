@@ -20,15 +20,19 @@ export const nePlazaDeck: ScenarioDef = {
     { cmd: 'teleport', x: 17.0, z: 32.0, yaw: -Math.PI / 2, layer: 'street' },
     { cmd: 'input', moveF: 1, run: true, ticks: 130 },
     { cmd: 'requireLayer', layer: 'street', ticks: 5 },
+    // Walk east along z=19.5 (former south-west railing gap) and verify west pit railing blocks entry into pit.
+    { cmd: 'teleport', x: 11.8, z: 19.5, yaw: 0, layer: 'street' },
+    { cmd: 'input', moveF: 1, run: true, ticks: 140 },
+    { cmd: 'requireLayer', layer: 'street', ticks: 5 },
   ],
   forbidEvents: ['error', 'portal_crossed'],
   expectFinal: {
     layer: 'street',
     minPy: 1.5,
     maxPy: 2.2,
-    minPx: 16.0,
-    maxPx: 18.0,
-    minPz: 14.0,
-    maxPz: 17.5,
+    minPx: 20.0,
+    maxPx: 21.0,
+    minPz: 19.0,
+    maxPz: 20.0,
   },
 };
