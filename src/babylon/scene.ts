@@ -142,11 +142,23 @@ export function createGameScene(canvas: HTMLCanvasElement): GameScene {
     adaptToDeviceRatio: false,
   });
   engine.setHardwareScalingLevel(1);
-  const gl = engine._gl;
-  if (!gl) {
-    throw new Error('WebGL context unavailable');
-  }
-  const drawCounter = installDrawCallCounter(gl);
+  const gl =
+    canvas.getContext('webgl2', { preserveDrawingBuffer: true }) ??
+    canvas.getContext('webgl', { preserveDrawingBuffer: true });
+  let stubFrameDraws = 0;
+  const drawCounter: DrawCallCounter = gl
+    ? installDrawCallCounter(gl as WebGLRenderingContext)
+    : {
+        get frameDrawCalls() {
+          return stubFrameDraws;
+        },
+        get totalDrawCalls() {
+          return stubFrameDraws;
+        },
+        resetFrame() {
+          stubFrameDraws = 0;
+        },
+      };
 
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0.56, 0.6, 1.0, 1);

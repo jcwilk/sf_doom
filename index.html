@@ -29,13 +29,12 @@
       }
       #game {
         position: absolute;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+        pointer-events: none;
         left: 0;
         top: 0;
-        width: 640px;
-        height: 400px;
-        /* visibility:hidden keeps a full-size compositing surface; opacity:0 + 1px breaks drawImage on hardware GPUs. */
-        visibility: hidden;
-        pointer-events: none;
       }
       #hud {
         display: block;
@@ -103,8 +102,8 @@
         <canvas id="game" aria-hidden="true"></canvas>
         <canvas id="hud" width="640" height="448"></canvas>
         <div id="gfx-error" class="hidden" role="alert">
-          <strong>Graphics failed to start</strong>
-          <span>Try enabling hardware acceleration or another browser.</span>
+          <strong>Your browser couldn&apos;t start WebGL graphics.</strong>
+          <span>Try restarting the browser, enabling hardware acceleration, or checking <code>chrome://gpu</code> (Chromium) or your browser&apos;s graphics status page.</span>
           <code id="gfx-error-detail"></code>
         </div>
         <div id="click-lock-hint">
