@@ -337,9 +337,30 @@ export class SimHost {
     this.detectVisibility();
     this.detectStairs(after);
     this.syncArea(this.rt.state);
+    this.detectFareBypass(after);
     this.detectMovement(after);
     this.detectStuck(after);
     this.clock.advance();
+  }
+
+  private detectFareBypass(after: PlayerSnap) {
+    const st = this.rt.state;
+    if (st.mapId !== '16th-plaza' || st.layer !== 'mezz' || st.fareGatePassed) return;
+  // NE landing / connector must not walk south into unpaid-paid boundary without the fare gate lobby.
+    if (
+      after.px >= 6.8 &&
+      after.px <= 14.5 &&
+      after.pz < 18 &&
+      after.pz > -22
+    ) {
+      emit(
+        this.ev({
+          type: 'error',
+          code: 'fare_bypass_paid_hall',
+          message: `unpaid NE path entered paid concourse at ${after.px.toFixed(2)},${after.pz.toFixed(2)}`,
+        }),
+      );
+    }
   }
 
   private detectStuck(after: PlayerSnap) {
@@ -648,7 +669,15 @@ export class SimHost {
       if (boxInView(21, 34, 18, 27, 26)) {
         verifyTarget(
           'ne_pit',
-          ['ne_pit_st1_0', 'ne_pit_st1_3', 'ne_pit_st1_5', 'ne_tunnel_0', 'ne_tunnel_5', 'ne_tunnel_9'],
+          [
+            'ne_pit_st1_0',
+            'ne_pit_st1_3',
+            'ne_pit_st1_5',
+            'ne_tunnel_0',
+            'ne_tunnel_5',
+            'ne_tunnel_9',
+            'ne_plaza_cov_s',
+          ],
           ['ne_tunnel_0', 'ne_tunnel_4', 'ne_tunnel_9'],
         );
         if (st.px >= 6 && st.px <= 40 && st.pz >= 16 && st.pz <= 34) {
@@ -763,6 +792,7 @@ export class SimHost {
       px: s.px,
       pz: s.pz,
       py: s.py,
+      layer: s.layer,
       yaw: s.angle,
       inventory: { tickets: s.collect.tickets, photos: [...s.collect.photos] },
       mission: { done: s.missionDone, phase: s.phase },

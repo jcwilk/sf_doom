@@ -57,6 +57,8 @@ export interface GameState {
   timeOfDay: number;
   phase: Phase;
   fareGatePassed: boolean;
+  /** After a layer portal, ignore further portal checks for this many sim ticks (hysteresis). */
+  portalHoldTicks: number;
 }
 
 function applyLevelBootstrap(state: GameState) {
@@ -110,6 +112,7 @@ export function createInitialState(seed: number, fastTime: boolean): GameState {
     timeOfDay: fastTime ? 0.42 : 0.42,
     phase: 'explore',
     fareGatePassed: false,
+    portalHoldTicks: 0,
   };
   applyLevelBootstrap(state);
   return state;

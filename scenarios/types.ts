@@ -1,6 +1,16 @@
 import type { AreaName, SimEventType } from '../src/events/catalog.ts';
 import type { LevelLayer } from '../src/level/layers.ts';
 
+export interface ScenarioFinalExpect {
+  layer?: LevelLayer;
+  minPy?: number;
+  maxPy?: number;
+  minPx?: number;
+  maxPx?: number;
+  minPz?: number;
+  maxPz?: number;
+}
+
 export type ScenarioCommand =
   | { cmd: 'setSeed'; seed: number }
   | { cmd: 'teleport'; area?: AreaName; x?: number; z?: number; yaw?: number; layer?: LevelLayer }
@@ -26,4 +36,10 @@ export interface ScenarioDef {
   ordered?: boolean;
   /** Event types that must not appear — commonly `error` on nav integrity scenarios. */
   forbidEvents?: SimEventType[];
+  /** Assert player pose after all steps (headless `SimHost.getState()`). */
+  expectFinal?: ScenarioFinalExpect;
+  /** After `afterPortalId` is crossed, forbid crossing `forbidPortalId` (portal ping-pong guard). */
+  forbidPortalAfter?: { afterPortalId: string; forbidPortalId: string };
+  /** `error` event codes that fail the scenario (omit to treat any `error` type in forbidEvents). */
+  forbidErrorCodes?: string[];
 }

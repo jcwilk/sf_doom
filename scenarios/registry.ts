@@ -7,6 +7,7 @@ import { pitVisibility } from './pit-visibility.ts';
 import { movementAxes } from './movement-axes.ts';
 import { runSpeed } from './run-speed.ts';
 import { neEntranceJourney } from './ne-entrance-journey.ts';
+import { neFareBypass } from './ne-fare-bypass.ts';
 
 /** Small set of high-parity integration scenarios — see AGENTS.md testing policy. */
 export const SCENARIOS: ScenarioDef[] = [
@@ -18,6 +19,7 @@ export const SCENARIOS: ScenarioDef[] = [
   movementAxes,
   runSpeed,
   neEntranceJourney,
+  neFareBypass,
 ];
 
 export function getScenario(id: string): ScenarioDef {

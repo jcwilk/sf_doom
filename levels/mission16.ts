@@ -180,18 +180,14 @@ export function mission16Map(): BuiltLevel {
       );
     }
   }
-  A.thing({
-    id: 'ne_escalator',
-    kind: 'sprite',
-    x: 28.5,
-    z: 19.5,
-    subtype: 'bus_shelter',
-    layer: 'street',
-  });
-
   // Covered lower flight west x=21.1→12.4 under plaza deck (matches SW sloped soffit / tile walls).
   const NE_TUNNEL_X_E = 21.1;
   const NE_TUNNEL_X_W = 12.4;
+  // Plaza roof fill south of walkable pit band (no hole beside the covered flight mouth).
+  A.rect('ne_plaza_cov_s', NE_TUNNEL_X_W, 18, NE_TUNNEL_X_E, NE_Z_WALK_S, 0.15, 18, 'plaza_paver', 'plaza_paver', 'plaza', {
+    sky: true,
+    layer: 'street',
+  });
   const neCovSteps = 10;
   const neCovW = (NE_TUNNEL_X_E - NE_TUNNEL_X_W) / neCovSteps;
   const neCovDrop = 0.52; // 10 × 0.52 = 5.2 m (avoids float drift past STEP_HEIGHT_MAX 0.65)
@@ -438,7 +434,12 @@ export function mission16Map(): BuiltLevel {
     layer: 'mezz',
     light: 0.96,
     walls: [
-      { edge: 0, middleTex: 'station_wall_tile' },
+      {
+        edge: 0,
+        middleTex: 'station_wall_tile',
+        lowerTex: 'station_wall_tile',
+        blocking: true,
+      },
       { edge: 1, openSky: true, blocking: false },
       { edge: 2, middleTex: 'station_wall_tile' },
     ],
@@ -447,7 +448,12 @@ export function mission16Map(): BuiltLevel {
     layer: 'mezz',
     light: 0.95,
     walls: [
-      { edge: 0, middleTex: 'station_wall_tile' },
+      {
+        edge: 0,
+        middleTex: 'station_wall_tile',
+        lowerTex: 'station_wall_tile',
+        blocking: true,
+      },
       { edge: 2, middleTex: 'station_wall_tile' },
     ],
   });
@@ -867,12 +873,16 @@ export function mission16Map(): BuiltLevel {
     minZ: 6.0,
     maxZ: 8.2,
   });
+  // NE portal pair: non-overlapping X bands with a dead zone (mirrors SW pit ↔ mezz hysteresis).
+  const NE_PORTAL_STREET_MIN_X = 12.35;
+  const NE_PORTAL_STREET_MAX_X = 13.25;
+  const NE_PORTAL_MEZZ_MAX_X = 11.5;
   A.portal({
     id: 'ne_pit_to_mezz',
     fromLayer: 'street',
     toLayer: 'mezz',
-    minX: 12.15,
-    maxX: 13.25,
+    minX: NE_PORTAL_STREET_MIN_X,
+    maxX: NE_PORTAL_STREET_MAX_X,
     minZ: NE_Z_WALK_S,
     maxZ: NE_Z_N,
   });
@@ -880,8 +890,8 @@ export function mission16Map(): BuiltLevel {
     id: 'mezz_to_ne_pit',
     fromLayer: 'mezz',
     toLayer: 'street',
-    minX: 11.55,
-    maxX: 12.35,
+    minX: 6.8,
+    maxX: NE_PORTAL_MEZZ_MAX_X,
     minZ: NE_Z_WALK_S,
     maxZ: 24.5,
   });
