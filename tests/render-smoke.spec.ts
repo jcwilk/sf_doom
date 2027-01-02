@@ -184,6 +184,7 @@ test('NE covered flight & junction render: treads visible, no black voids', asyn
       { name: 'ne_flight_16_9_west', x: 16.9, z: 22.5, yaw: Math.PI, layer: 'street' as const, checkSpread: true },
       { name: 'ne_junction_east', x: 10.85, z: 28.32, yaw: 0, layer: 'mezz' as const, checkSpread: false },
       { name: 'ne_bottom_stair_nw', x: 12.6, z: 25.0, yaw: (3 * Math.PI) / 4, layer: 'mezz' as const, checkSpread: false },
+      { name: 'ne_barrier_landing_s', x: 10.0, z: 22.5, yaw: -Math.PI / 2, layer: 'mezz' as const, checkSpread: true },
     ];
 
     const results: Array<{ name: string; minSum: number; lumaSpread: number; checkSpread: boolean }> = [];
