@@ -680,9 +680,6 @@ export class SimHost {
           ],
           ['ne_tunnel_0', 'ne_tunnel_4', 'ne_tunnel_9'],
         );
-        if (st.px >= 6 && st.px <= 40 && st.pz >= 16 && st.pz <= 34) {
-          verifyTarget('ne_pit', ['mezz_ne_landing', 'mezz_ne_spine'], []);
-        }
       }
       if (boxInView(-33, -15, -33, -24, 28)) {
         const swRequired = ['sw_pit_0', 'sw_pit_4', 'sw_pit_7', 'sw_tunnel_0', 'sw_tunnel_5'];

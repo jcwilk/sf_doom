@@ -46,12 +46,14 @@ export function isLevelMeshVisible(
     }
     if (
       meshLayer === 'mezz' &&
-      viewer.px >= 6 &&
-      viewer.px <= 40 &&
-      viewer.pz >= 16 &&
-      viewer.pz <= 34
+      viewer.px >= 18 &&
+      viewer.px <= 38 &&
+      viewer.pz >= 17 &&
+      viewer.pz <= 30
     ) {
-      return true;
+      const cx = meta?.centerX ?? 0;
+      const cz = meta?.centerZ ?? 0;
+      return cx >= 11.8 && cx <= 14.8 && cz >= 19 && cz <= 27.5;
     }
     return false;
   }
@@ -117,10 +119,10 @@ export function isLevelPropVisible(
   if (
     viewer.layer === 'street' &&
     propLayer === 'mezz' &&
-    viewer.px >= 6 &&
-    viewer.px <= 40 &&
-    viewer.pz >= 16 &&
-    viewer.pz <= 34
+    viewer.px >= 18 &&
+    viewer.px <= 38 &&
+    viewer.pz >= 17 &&
+    viewer.pz <= 30
   ) {
     return true;
   }

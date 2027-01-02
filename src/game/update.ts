@@ -140,26 +140,21 @@ export function updateGame(
     }
     state.px = px;
     state.pz = pz;
-    if (state.portalHoldTicks > 0) {
-      state.portalHoldTicks--;
-    } else {
-      const portal = findPortalTransition(getActiveLevel(), state.layer, state.px, state.pz);
-      if (portal) {
-        const fromLayer = state.layer;
-        state.layer = portal.toLayer;
-        state.portalHoldTicks = 36;
-        const { tick, ts } = eventContext();
-        emit({
-          type: 'portal_crossed',
-          tick,
-          ts,
-          portalId: portal.id,
-          fromLayer,
-          toLayer: portal.toLayer,
-          x: Number(state.px.toFixed(2)),
-          z: Number(state.pz.toFixed(2)),
-        });
-      }
+    const portal = findPortalTransition(getActiveLevel(), state.layer, state.px, state.pz);
+    if (portal) {
+      const fromLayer = state.layer;
+      state.layer = portal.toLayer;
+      const { tick, ts } = eventContext();
+      emit({
+        type: 'portal_crossed',
+        tick,
+        ts,
+        portalId: portal.id,
+        fromLayer,
+        toLayer: portal.toLayer,
+        x: Number(state.px.toFixed(2)),
+        z: Number(state.pz.toFixed(2)),
+      });
     }
     state.py = footElevation(state) + 1.65;
     if (state.layer === 'street') {

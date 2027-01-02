@@ -104,6 +104,10 @@ export function mission16Map(): BuiltLevel {
   const NE_Z_N = 26.7;
   /** Walkable stair lanes (st1/st2); covered flight uses this south edge so pathing avoids the south pit wall. */
   const NE_Z_WALK_S = 21.0;
+  A.rect('ne_plaza_ne_rim', 12.4, NE_Z_N, NE_X_E, 27, 0.15, 18, 'plaza_paver', 'plaza_paver', 'plaza', {
+    sky: true,
+    layer: 'street',
+  });
   const neLanes = [
     { id: 'esc', z0: NE_Z_S, z1: 21.0, walk: false },
     { id: 'st1', z0: 21.0, z1: 23.4, walk: true },
@@ -190,12 +194,11 @@ export function mission16Map(): BuiltLevel {
   });
   const neCovSteps = 10;
   const neCovW = (NE_TUNNEL_X_E - NE_TUNNEL_X_W) / neCovSteps;
-  const neCovDrop = 0.52; // 10 × 0.52 = 5.2 m (avoids float drift past STEP_HEIGHT_MAX 0.65)
   const neCeilSlope = { axis: 'x' as const, c0: NE_TUNNEL_X_E, y0: -0.08, c1: NE_TUNNEL_X_W, y1: -3.2 };
   for (let i = 0; i < neCovSteps; i++) {
     const x1 = NE_TUNNEL_X_E - i * neCovW;
     const x0 = x1 - neCovW;
-    const fl = -2.8 - i * neCovDrop;
+    const fl = -2.8 - i * 0.52; // 10 × 0.52 m (walkable; shared sloped soffit like SW)
     const isFirst = i === 0;
     const isLast = i === neCovSteps - 1;
     A.rect(`ne_tunnel_${i}`, x0, NE_Z_WALK_S, x1, NE_Z_N, fl, -3.2, 'stairs_step_plaza', 'platform_ceiling', 'stairs', {
@@ -438,13 +441,46 @@ export function mission16Map(): BuiltLevel {
         edge: 0,
         middleTex: 'station_wall_tile',
         lowerTex: 'station_wall_tile',
+        upperTex: 'station_wall_tile',
         blocking: true,
       },
       { edge: 1, openSky: true, blocking: false },
       { edge: 2, middleTex: 'station_wall_tile' },
     ],
   });
-  A.rect('mezz_ne_connector', 12.4, 18, 14.5, 27, -8, -3.2, 'platform_floor', 'platform_ceiling', 'concourse', {
+  // Framed arrival portal at x=12.4–13.25 (mirrors SW mezz_sw_portal_* joining sw_tunnel open edge).
+  A.rect('mezz_ne_portal_s', 12.4, NE_Z_WALK_S, 13.25, 21.5, -8, -3.2, 'platform_floor', 'platform_ceiling', 'concourse', {
+    layer: 'mezz',
+    light: 0.95,
+    walls: [
+      { edge: 0, middleTex: 'station_wall_tile', lowerTex: 'station_wall_tile', blocking: true },
+      { edge: 1, openSky: true, blocking: false },
+    ],
+  });
+  A.rect('mezz_ne_portal_c', 12.4, 21.5, 13.25, 24.5, -8, -3.2, 'platform_floor', 'platform_ceiling', 'concourse', {
+    layer: 'mezz',
+    light: 0.98,
+    walls: [
+      {
+        edge: 1,
+        portalTex: 'bart_sign',
+        midY0: -4.1,
+        midY1: -3.5,
+        fit: true,
+        openSky: true,
+        blocking: false,
+      },
+    ],
+  });
+  A.rect('mezz_ne_portal_n', 12.4, 24.5, 13.25, NE_Z_N, -8, -3.2, 'platform_floor', 'platform_ceiling', 'concourse', {
+    layer: 'mezz',
+    light: 0.95,
+    walls: [
+      { edge: 2, middleTex: 'station_wall_tile' },
+      { edge: 1, openSky: true, blocking: false },
+    ],
+  });
+  A.rect('mezz_ne_connector', 13.25, 18, 14.5, 27, -8, -3.2, 'platform_floor', 'platform_ceiling', 'concourse', {
     layer: 'mezz',
     light: 0.95,
     walls: [
@@ -452,6 +488,7 @@ export function mission16Map(): BuiltLevel {
         edge: 0,
         middleTex: 'station_wall_tile',
         lowerTex: 'station_wall_tile',
+        upperTex: 'station_wall_tile',
         blocking: true,
       },
       { edge: 2, middleTex: 'station_wall_tile' },
@@ -644,6 +681,15 @@ export function mission16Map(): BuiltLevel {
   A.rect('mezz_p_north_e', 2.5, 6.0, 14, 18.0, -8, -3.0, 'platform_floor', 'platform_ceiling', 'concourse', {
     layer: 'mezz',
     light: 0.9,
+    walls: [
+      {
+        edge: 2,
+        middleTex: 'station_wall_tile',
+        lowerTex: 'station_wall_tile',
+        upperTex: 'station_wall_tile',
+        blocking: true,
+      },
+    ],
   });
 
   // =========================================================================
@@ -873,10 +919,11 @@ export function mission16Map(): BuiltLevel {
     minZ: 6.0,
     maxZ: 8.2,
   });
-  // NE portal pair: non-overlapping X bands with a dead zone (mirrors SW pit ↔ mezz hysteresis).
-  const NE_PORTAL_STREET_MIN_X = 12.35;
+  // NE portal pair (mirrors SW): street→mezz at the tunnel mouth; mezz→street only when walking east back into stairs.
+  const NE_PORTAL_STREET_MIN_X = 11.5;
   const NE_PORTAL_STREET_MAX_X = 13.25;
-  const NE_PORTAL_MEZZ_MAX_X = 11.5;
+  const NE_PORTAL_MEZZ_MIN_X = 13.28;
+  const NE_PORTAL_MEZZ_MAX_X = 14.5;
   A.portal({
     id: 'ne_pit_to_mezz',
     fromLayer: 'street',
@@ -890,7 +937,7 @@ export function mission16Map(): BuiltLevel {
     id: 'mezz_to_ne_pit',
     fromLayer: 'mezz',
     toLayer: 'street',
-    minX: 6.8,
+    minX: NE_PORTAL_MEZZ_MIN_X,
     maxX: NE_PORTAL_MEZZ_MAX_X,
     minZ: NE_Z_WALK_S,
     maxZ: 24.5,

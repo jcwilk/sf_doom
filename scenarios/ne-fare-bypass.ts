@@ -10,7 +10,7 @@ export const neFareBypass: ScenarioDef = {
     { cmd: 'setSeed', seed: 42 },
     { cmd: 'teleport', x: 10.8, z: 22.3, yaw: -Math.PI / 2, layer: 'mezz' },
     { cmd: 'input', moveF: 1, ticks: 150 },
-    { cmd: 'teleport', x: 13.4, z: 22.3, yaw: -Math.PI / 2, layer: 'mezz' },
+    { cmd: 'teleport', x: 12.65, z: 22.3, yaw: -Math.PI / 2, layer: 'mezz' },
     { cmd: 'input', moveF: 1, ticks: 150 },
   ],
   forbidErrorCodes: ['fare_bypass_paid_hall'],
