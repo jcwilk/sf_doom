@@ -459,19 +459,7 @@ export function mission16Map(): BuiltLevel {
   A.rect('mezz_ne_sign', 12.4, 22.1, 13.25, 23.9, -8, -3.2, 'platform_floor', 'platform_ceiling', 'concourse', {
     layer: 'mezz',
     light: 0.98,
-    walls: [
-      {
-        edge: 3,
-        portalTex: 'bart_sign',
-        midY0: -4.55,
-        midY1: -3.9,
-        fit: true,
-        portalFit: true,
-        midDoubleSided: false,
-        midOffset: 0.14,
-        blocking: false,
-      },
-    ],
+    walls: [{ edge: 3, middleTex: 'station_wall_tile', lowerTex: 'station_wall_tile' }],
   });
   A.rect('mezz_ne_portal_c2', 12.4, 23.9, 13.25, 24.5, -8, -3.2, 'platform_floor', 'platform_ceiling', 'concourse', {
     layer: 'mezz',

@@ -24,7 +24,24 @@ export type ScenarioCommand =
   | { cmd: 'setTimeScale'; scale: number }
   | { cmd: 'setYaw'; yaw: number }
   | { cmd: 'waitEvent'; type: SimEventType; timeoutTicks?: number }
-  | { cmd: 'requireLayer'; layer: LevelLayer; ticks: number };
+  | { cmd: 'requireLayer'; layer: LevelLayer; ticks: number }
+  | {
+      cmd: 'assertSightline';
+      x: number;
+      z: number;
+      yaw: number;
+      pitch: number;
+      layer?: LevelLayer;
+      /** Sector id must start with this prefix. */
+      expectSectorPrefix: string;
+      expectSurface: 'floor' | 'deck' | 'wall';
+      /** Reject if closest hit uses one of these surfaces. */
+      forbidSurfaces?: Array<'floor' | 'deck' | 'wall'>;
+      expectFloorTexIncludes?: string;
+      maxDistance?: number;
+      /** Try these pitches (rad) if the primary pitch misses the expected hit. */
+      pitchSweep?: number[];
+    };
 
 export interface ScenarioDef {
   id: string;

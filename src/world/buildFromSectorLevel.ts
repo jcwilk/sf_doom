@@ -6,7 +6,8 @@ import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3 } from '@babylonjs/core/Maths/math';
 import type { Scene } from '@babylonjs/core/scene';
 import { activeLevelId, getLevelById, setActiveLevelId, type LevelId } from '../../levels/registry.ts';
-import { buildLevelMeshes } from '../level/buildMeshes.ts';
+import { buildLevelMeshes, type LevelMeshMeta } from '../level/buildMeshes.ts';
+import { surfaceMaterial, surfaceWorldHeight, surfaceWorldWidth } from '../world/materials.ts';
 import { mergeStaticLevelMeshes } from '../level/mergeStaticMeshes.ts';
 import { sampleFloorY } from '../level/query.ts';
 import { registerMission16SectorColliders } from '../level/registerColliders.ts';
@@ -315,6 +316,38 @@ export function buildMission16World(scene: Scene): WorldRefs {
   const { skyDome, skyTextures } = buildSky(scene);
   const propBillboards: PropBillboard[] = [];
   const litExtra: Mesh[] = [];
+
+  if (levelId === 'mission16') {
+    const signW = surfaceWorldWidth('bart_sign');
+    const signH = surfaceWorldHeight('bart_sign');
+    const sign = MeshBuilder.CreatePlane(
+      'ne_bart_sign_plane',
+      { width: signW, height: signH, sideOrientation: Mesh.DOUBLESIDE },
+      scene,
+    );
+    sign.position.set(12.52, -4.22, 23.0);
+    sign.rotation.y = Math.PI / 2;
+    sign.isPickable = false;
+    const sector: SectorId = 'concourse';
+    sign.material = surfaceMaterial(scene, 'bart_sign', sector, 'ne_bart_sign_mat', {
+      doubleSided: true,
+      lightGroup: 'mezz_ne_sign_plane',
+    });
+    sign.metadata = {
+      sector,
+      layer: 'mezz',
+      sectorLight: 0.98,
+      centerX: 12.52,
+      centerY: -4.22,
+      centerZ: 23,
+      minX: 12.48,
+      maxX: 12.56,
+      minZ: 21.1,
+      maxZ: 24.9,
+      alwaysVisibleNeSign: true,
+    } satisfies LevelMeshMeta & { alwaysVisibleNeSign: boolean };
+    litMeshes.push(sign);
+  }
 
   for (const t of level.map.things) {
     if (t.kind !== 'sprite' || !t.subtype) continue;

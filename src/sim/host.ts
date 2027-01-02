@@ -1,6 +1,7 @@
 import { pushCircle } from '../world/collision.ts';
 import { ensureMission16Colliders } from '../world/level16.ts';
 import { getActiveLevel } from '../../levels/registry.ts';
+import { isOnPlazaDeck } from '../game/plazaDeck.ts';
 import { sampleCeilY, sampleTreadFloorY } from '../level/query.ts';
 import { nearestBlockingWallDistance } from '../level/raycast.ts';
 import { isLevelMeshVisible, sectorVisibilityBounds } from '../level/visibility.ts';
@@ -68,7 +69,11 @@ export class SimHost {
   }
 
   private pushPlayer(px: number, pz: number, nx: number, nz: number) {
-    return pushCircle(px, pz, nx, nz, 0.35, this.rt.state.layer);
+    const st = this.rt.state;
+    const onDeck =
+      st.mapId === '16th-plaza' &&
+      isOnPlazaDeck(getActiveLevel(), nx, nz, st.layer, st.py - 1.65);
+    return pushCircle(px, pz, nx, nz, 0.35, st.layer, { skipSubterranean: onDeck });
   }
 
   reset(seed = 42, fastTime = this.rt.input.fastTime) {
@@ -312,7 +317,7 @@ export class SimHost {
   }
 
   walkTo(waypointId: string) {
-    const start = closestWaypoint(this.rt.state.px, this.rt.state.pz);
+    const start = closestWaypoint(this.rt.state.px, this.rt.state.pz, this.rt.state.layer);
     this.walkPlan = { path: shortestPath(start, waypointId), index: 0 };
   }
 
@@ -827,10 +832,18 @@ function snapshotPlayer(s: GameState): PlayerSnap {
   return { px: s.px, pz: s.pz, angle: s.angle, mapId: s.mapId, layer: s.layer };
 }
 
-function closestWaypoint(px: number, pz: number) {
-  let best = WAYPOINTS[0].id;
+function waypointLayer(w: { area: string }): import('../level/layers.ts').LevelLayer {
+  if (w.area === 'concourse_16th') return 'mezz';
+  if (w.area === 'platform_16th' || w.area === 'train_car') return 'platform';
+  return 'street';
+}
+
+function closestWaypoint(px: number, pz: number, layer: import('../level/layers.ts').LevelLayer) {
+  const sameLayer = WAYPOINTS.filter((w) => waypointLayer(w) === layer);
+  const pool = sameLayer.length ? sameLayer : WAYPOINTS;
+  let best = pool[0]!.id;
   let d = Infinity;
-  for (const w of WAYPOINTS) {
+  for (const w of pool) {
     const h = Math.hypot(w.x - px, w.z - pz);
     if (h < d) {
       d = h;

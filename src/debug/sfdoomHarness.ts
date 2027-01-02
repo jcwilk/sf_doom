@@ -18,8 +18,11 @@ import {
   rectsIntersect,
   MESSAGE_BAR_W,
 } from '../hud/drawHud.ts';
+import { Vector3 } from '@babylonjs/core/Maths/math';
 import type { GameScene } from '../babylon/scene.ts';
 import { SimHost } from '../sim/host.ts';
+import { getActiveLevel } from '../../levels/registry.ts';
+import { pickSightline } from '../level/sightlinePick.ts';
 import { getScenario } from '../../scenarios/registry.ts';
 import type { ScenarioDef } from '../../scenarios/types.ts';
 import { executeScenarioStep } from '../sim/scenarioStep.ts';
@@ -113,6 +116,13 @@ export interface SfDoomApi {
     renderWidth: number;
     renderHeight: number;
   };
+  setViewAngles: (yaw: number, pitch: number) => void;
+  geometryPickSightline: (opts: {
+    yaw?: number;
+    pitch?: number;
+    pitchSweep?: number[];
+    maxDistance?: number;
+  }) => { hit: ReturnType<typeof pickSightline>; pitch: number };
   host: SimHost;
 }
 
@@ -386,6 +396,42 @@ export function installSfDoomHarness(
         out.push(gs.readRenderProbe(host.rt.state));
       }
       return out;
+    },
+    setViewAngles(yaw: number, pitch: number) {
+      host.rt.state.angle = yaw;
+      const st = host.rt.state;
+      const cp = Math.cos(pitch);
+      const sp = Math.sin(pitch);
+      const dx = Math.cos(yaw) * cp;
+      const dy = -sp;
+      const dz = Math.sin(yaw) * cp;
+      gs.camera.position.set(st.px, st.py, st.pz);
+      gs.camera.setTarget(new Vector3(st.px + dx, st.py + dy, st.pz + dz));
+      syncRender();
+    },
+    geometryPickSightline(opts) {
+      const st = host.rt.state;
+      const yaw = opts.yaw ?? st.angle;
+      const pitches = opts.pitchSweep?.length
+        ? opts.pitchSweep
+        : [opts.pitch ?? 0];
+      const maxDist = opts.maxDistance ?? 40;
+      for (const pitch of pitches) {
+        const hit = pickSightline(
+          getActiveLevel(),
+          st.px,
+          st.py,
+          st.pz,
+          yaw,
+          pitch,
+          st.layer,
+          maxDist,
+        );
+        if (hit?.sectorId.startsWith('ne_tunnel_') && hit.surface === 'floor') {
+          return { hit, pitch };
+        }
+      }
+      return { hit: null, pitch: opts.pitch ?? 0 };
     },
     geometryProbeAt(pose, samples) {
       host.teleportAreaOrPos({

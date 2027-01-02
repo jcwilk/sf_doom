@@ -1,5 +1,7 @@
 import type { ScenarioCommand } from '../../scenarios/types.ts';
 import type { SimHost } from './host.ts';
+import { getActiveLevel } from '../../levels/registry.ts';
+import { pickSightline } from '../level/sightlinePick.ts';
 
 export function executeScenarioStep(
   host: SimHost,
@@ -97,6 +99,52 @@ export function executeScenarioStep(
         if (host.rt.state.layer !== step.layer) {
           return `requireLayer: expected ${step.layer} at tick ${host.getState().tick}, got ${host.rt.state.layer}`;
         }
+      }
+      break;
+    }
+    case 'assertSightline': {
+      const level = getActiveLevel();
+      const st = host.getState();
+      const pitches = step.pitchSweep?.length
+        ? step.pitchSweep
+        : [step.pitch];
+      let hit = null;
+      for (const p of pitches) {
+        const h = pickSightline(
+          level,
+          step.x,
+          st.py,
+          step.z,
+          step.yaw,
+          p,
+          step.layer ?? 'street',
+          step.maxDistance ?? 40,
+        );
+        if (!h) continue;
+        if (
+          h.sectorId.startsWith(step.expectSectorPrefix) &&
+          h.surface === step.expectSurface &&
+          !step.forbidSurfaces?.includes(h.surface)
+        ) {
+          hit = h;
+          break;
+        }
+      }
+      if (!hit) return 'assertSightline: no mesh hit along ray';
+      if (!hit.sectorId.startsWith(step.expectSectorPrefix)) {
+        return `assertSightline: sector ${hit.sectorId} does not match prefix ${step.expectSectorPrefix}`;
+      }
+      if (hit.surface !== step.expectSurface) {
+        return `assertSightline: surface ${hit.surface} !== ${step.expectSurface}`;
+      }
+      if (step.forbidSurfaces?.includes(hit.surface)) {
+        return `assertSightline: forbidden surface ${hit.surface}`;
+      }
+      if (
+        step.expectFloorTexIncludes &&
+        !hit.floorTex.includes(step.expectFloorTexIncludes)
+      ) {
+        return `assertSightline: floorTex ${hit.floorTex} missing ${step.expectFloorTexIncludes}`;
       }
       break;
     }

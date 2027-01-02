@@ -29,6 +29,13 @@ export function isLevelMeshVisible(
   inCar = viewer.mapId === 'bart-car' || viewer.layer === 'train',
 ): boolean {
   const meshLayer: LevelLayer = meta?.layer ?? 'street';
+  if ((meta as { alwaysVisibleNeSign?: boolean } | undefined)?.alwaysVisibleNeSign) {
+    if (inCar || viewer.layer === 'train') return false;
+    if (viewer.layer === 'street') {
+      return viewer.px >= 8 && viewer.px <= 38 && viewer.pz >= 16 && viewer.pz <= 29;
+    }
+    return viewer.layer === 'mezz';
+  }
   if (inCar || viewer.layer === 'train') {
     return meshLayer === 'train';
   }

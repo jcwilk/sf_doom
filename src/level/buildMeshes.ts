@@ -303,7 +303,12 @@ function buildHorizontalSurface(
           return acc;
         }, []);
 
+  const stairFloorUnderDeck =
+    surface === 'floor' && s.deckY !== undefined && s.floor < s.deckY - 0.25;
   const mesh = new Mesh(`${s.id}_${surface}`, scene);
+  if (stairFloorUnderDeck) {
+    mesh.sideOrientation = Mesh.DOUBLESIDE;
+  }
   const vd = new VertexData();
   vd.positions = positions;
   vd.normals = normals;
@@ -315,7 +320,7 @@ function buildHorizontalSurface(
   const metaSec = surface === 'deck' ? { ...s, tag: 'plaza' as const, light: 1 } : s;
   const sector = attachMeta(mesh, metaSec, sumX / n, sumY / n, sumZ / n, minX, maxX, minZ, maxZ);
   mesh.material = surfaceMaterial(scene, tex, sector, `${s.id}_${surface}_mat`, {
-    doubleSided: false,
+    doubleSided: stairFloorUnderDeck,
     lightGroup: surface === 'deck' ? `${s.id}_deck` : s.id,
   });
   lit.push(mesh);
@@ -508,7 +513,7 @@ export function buildLevelMeshes(scene: Scene, level: BuiltLevel): LevelMeshes {
     if (!s.sky && maxCeil > s.floor + 0.1) {
       buildHorizontalSurface(scene, litMeshes, level, si, s.ceil, 'ceil');
     }
-    if (s.deckY !== undefined && s.deckTex) {
+    if (s.deckY !== undefined && s.deckTex && s.floor >= s.deckY - 0.35) {
       buildHorizontalSurface(scene, litMeshes, level, si, s.deckY, 'deck');
     }
   }

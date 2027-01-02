@@ -5,6 +5,7 @@ export interface Aabb {
   maxX: number;
   minZ: number;
   maxZ: number;
+  subterranean?: boolean;
 }
 
 const boxesByLayer: Record<LevelLayer, Aabb[]> = {
@@ -33,12 +34,14 @@ export function pushCircle(
   nz: number,
   radius: number,
   layer: LevelLayer = 'street',
+  opts?: { skipSubterranean?: boolean },
 ) {
   let x = nx;
   let z = nz;
   const boxes = boxesByLayer[layer];
   for (let pass = 0; pass < 2; pass++) {
     for (const b of boxes) {
+      if (opts?.skipSubterranean && b.subterranean) continue;
       if (x + radius > b.minX && x - radius < b.maxX && z + radius > b.minZ && z - radius < b.maxZ) {
         const dx = Math.min(b.maxX - (x - radius), x + radius - b.minX);
         const dz = Math.min(b.maxZ - (z - radius), z + radius - b.minZ);

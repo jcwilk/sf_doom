@@ -10,6 +10,7 @@ import { neEntranceJourney } from './ne-entrance-journey.ts';
 import { neFareBypass } from './ne-fare-bypass.ts';
 import { neEntranceReverse } from './ne-entrance-reverse.ts';
 import { nePlazaDeckWalk } from './ne-plaza-deck-walk.ts';
+import { neCoveredTreadSightline } from './ne-covered-tread-sightline.ts';
 
 /** Small set of high-parity integration scenarios — see AGENTS.md testing policy. */
 export const SCENARIOS: ScenarioDef[] = [
@@ -24,6 +25,7 @@ export const SCENARIOS: ScenarioDef[] = [
   neFareBypass,
   neEntranceReverse,
   nePlazaDeckWalk,
+  neCoveredTreadSightline,
 ];
 
 export function getScenario(id: string): ScenarioDef {

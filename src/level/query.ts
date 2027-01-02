@@ -158,6 +158,12 @@ export function buildSectorCollidersByLayer(level: BuiltLevel): Record<LevelLaye
     const boxes = byLayer[layer];
     for (const l of level.linesByLayer[layer]) {
       if (!l.blocking) continue;
+      const frontSec = level.map.sectors[l.front.sectorIndex]!;
+      const backSec = l.back ? level.map.sectors[l.back.sectorIndex]! : null;
+      const subterranean =
+        layer === 'street' &&
+        frontSec.floor < 0.05 &&
+        (!backSec || backSec.floor < 0.05);
       const dx = l.x2 - l.x1;
       const dz = l.z2 - l.z1;
       const len = Math.hypot(dx, dz);
@@ -174,6 +180,7 @@ export function buildSectorCollidersByLayer(level: BuiltLevel): Record<LevelLaye
           maxX: Math.max(l.x1, l.x2, l.x1 + offX, l.x2 + offX),
           minZ: Math.min(l.z1, l.z2, l.z1 + offZ, l.z2 + offZ),
           maxZ: Math.max(l.z1, l.z2, l.z1 + offZ, l.z2 + offZ),
+          subterranean,
         });
       } else {
         boxes.push({
@@ -181,6 +188,7 @@ export function buildSectorCollidersByLayer(level: BuiltLevel): Record<LevelLaye
           maxX: Math.max(l.x1, l.x2) + halfThick,
           minZ: Math.min(l.z1, l.z2) - halfThick,
           maxZ: Math.max(l.z1, l.z2) + halfThick,
+          subterranean,
         });
       }
     }
