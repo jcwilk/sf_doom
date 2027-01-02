@@ -49,6 +49,7 @@ export function sampleFloorY(
   px: number,
   pz: number,
   layer?: LevelLayer,
+  currentFootY?: number,
 ): number {
   const hits = sectorsAtPoint(level, px, pz, layer);
   if (!hits.length) {
@@ -60,7 +61,11 @@ export function sampleFloorY(
   for (const si of hits) {
     const s = level.map.sectors[si]!;
     if (s.tag === 'void') continue;
-    best = Math.max(best, s.floor);
+    const h =
+      s.deckY !== undefined && currentFootY !== undefined && currentFootY >= s.deckY - 0.8
+        ? s.deckY
+        : s.floor;
+    best = Math.max(best, h);
   }
   return best > -Infinity ? best : 0;
 }
@@ -71,6 +76,7 @@ export function sampleCeilY(
   px: number,
   pz: number,
   layer?: LevelLayer,
+  currentFootY?: number,
 ): number {
   const hits = sectorsAtPoint(level, px, pz, layer);
   if (!hits.length) return Infinity;
@@ -78,6 +84,9 @@ export function sampleCeilY(
   for (const si of hits) {
     const s = level.map.sectors[si]!;
     if (s.tag === 'void' || s.sky) continue;
+    if (s.deckY !== undefined && currentFootY !== undefined && currentFootY >= s.deckY - 0.8) {
+      continue;
+    }
     lowest = Math.min(lowest, sectorCeilY(s, px, pz));
   }
   return lowest;
@@ -88,14 +97,39 @@ export function findPortalTransition(
   currentLayer: LevelLayer,
   px: number,
   pz: number,
+  footY?: number,
 ): LevelPortal | null {
   for (const p of level.map.portals ?? []) {
     if (p.fromLayer !== currentLayer) continue;
     if (px >= p.minX && px <= p.maxX && pz >= p.minZ && pz <= p.maxZ) {
+      if (footY !== undefined) {
+        if (p.minY !== undefined && footY < p.minY) continue;
+        if (p.maxY !== undefined && footY > p.maxY) continue;
+      }
       return p;
     }
   }
   return null;
+}
+
+export function lineDeckHeightBounds(
+  level: BuiltLevel,
+  l: import('./types.ts').DerivedLine,
+): { minY?: number; maxY?: number; deckRailingMinY?: number } {
+  if (!l.back) return {};
+  const fSec = level.map.sectors[l.front.sectorIndex]!;
+  const bSec = level.map.sectors[l.back.sectorIndex]!;
+  const deckSec = fSec.deckY !== undefined ? fSec : bSec.deckY !== undefined ? bSec : null;
+  const otherSec = deckSec === fSec ? bSec : fSec;
+  if (!deckSec || otherSec.deckY !== undefined) return {};
+  const deckY = deckSec.deckY!;
+  if (otherSec.floor >= deckY - 0.15) {
+    return { maxY: deckY - 0.3 };
+  }
+  if (otherSec.sky && otherSec.floor < deckY - STEP_HEIGHT_MAX) {
+    return { deckRailingMinY: deckY - 0.3 };
+  }
+  return {};
 }
 
 export function buildSectorCollidersByLayer(level: BuiltLevel): Record<LevelLayer, Aabb[]> {
@@ -109,11 +143,21 @@ export function buildSectorCollidersByLayer(level: BuiltLevel): Record<LevelLaye
   for (const layer of LEVEL_LAYERS) {
     const boxes = byLayer[layer];
     for (const l of level.linesByLayer[layer]) {
-      if (!l.blocking) continue;
+      const bounds = lineDeckHeightBounds(level, l);
       const dx = l.x2 - l.x1;
       const dz = l.z2 - l.z1;
       const len = Math.hypot(dx, dz);
       if (len < 1e-4) continue;
+      if (bounds.deckRailingMinY !== undefined) {
+        boxes.push({
+          minX: Math.min(l.x1, l.x2) - halfThick,
+          maxX: Math.max(l.x1, l.x2) + halfThick,
+          minZ: Math.min(l.z1, l.z2) - halfThick,
+          maxZ: Math.max(l.z1, l.z2) + halfThick,
+          minY: bounds.deckRailingMinY,
+        });
+      }
+      if (!l.blocking) continue;
       // Push collider strip slightly into the solid/blocked side (opposite of front inward normal)
       // for 1-sided lines, or centered for 2-sided blocking lines.
       const nx = -dz / len;
@@ -133,6 +177,8 @@ export function buildSectorCollidersByLayer(level: BuiltLevel): Record<LevelLaye
           maxX: Math.max(l.x1, l.x2) + halfThick,
           minZ: Math.min(l.z1, l.z2) - halfThick,
           maxZ: Math.max(l.z1, l.z2) + halfThick,
+          ...(bounds.maxY !== undefined ? { maxY: bounds.maxY } : {}),
+          ...(bounds.minY !== undefined ? { minY: bounds.minY } : {}),
         });
       }
     }

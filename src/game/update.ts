@@ -54,9 +54,12 @@ export function teleport(
 }
 
 /** World floor height (meters) at player xz in the active layer. */
-export function footElevation(state: Pick<GameState, 'mapId' | 'layer' | 'px' | 'pz'>): number {
+export function footElevation(
+  state: Pick<GameState, 'mapId' | 'layer' | 'px' | 'pz'>,
+  currentFootY?: number,
+): number {
   if (state.mapId === 'bart-car' || state.layer === 'train') return -13.5;
-  return sampleGroundY(state as GameState);
+  return sampleGroundY(state as GameState, currentFootY);
 }
 
 export function resetGame(rt: GameRuntime, seed: number, fastTime: boolean) {
@@ -87,7 +90,13 @@ function trackTimeOfDay(rt: GameRuntime, dt: number) {
 export function updateGame(
   rt: GameRuntime,
   dt: number,
-  pushXZ: (px: number, pz: number, nx: number, nz: number) => { x: number; z: number },
+  pushXZ: (
+    px: number,
+    pz: number,
+    nx: number,
+    nz: number,
+    footY?: number,
+  ) => { x: number; z: number },
 ) {
   const state = rt.state;
   const input = rt.input;
@@ -128,19 +137,20 @@ export function updateGame(
     const stepDist = Math.hypot(nx - state.px, nz - state.pz);
     const maxSubstep = MOVE_SPEED * scaledDt * 0.55;
     const substeps = Math.max(1, Math.ceil(stepDist / maxSubstep));
+    const footY = state.py - 1.65;
     let px = state.px;
     let pz = state.pz;
     for (let i = 1; i <= substeps; i++) {
       const t = i / substeps;
       const tx = state.px + (nx - state.px) * t;
       const tz = state.pz + (nz - state.pz) * t;
-      const slid = pushXZ(px, pz, tx, tz);
+      const slid = pushXZ(px, pz, tx, tz, footY);
       px = slid.x;
       pz = slid.z;
     }
     state.px = px;
     state.pz = pz;
-    const portal = findPortalTransition(getActiveLevel(), state.layer, state.px, state.pz);
+    const portal = findPortalTransition(getActiveLevel(), state.layer, state.px, state.pz, footY);
     if (portal) {
       const fromLayer = state.layer;
       state.layer = portal.toLayer;
@@ -156,7 +166,7 @@ export function updateGame(
         z: Number(state.pz.toFixed(2)),
       });
     }
-    state.py = footElevation(state) + 1.65;
+    state.py = footElevation(state, footY) + 1.65;
     if (state.layer === 'street') {
       updateZombies(rt, scaledDt, now, pushXZ);
     }
@@ -200,16 +210,22 @@ function checkFareGate(rt: GameRuntime) {
   }
 }
 
-function sampleGroundY(state: GameState): number {
+function sampleGroundY(state: GameState, currentFootY?: number): number {
   const level = getActiveLevel();
-  return sampleFloorY(level, state.px, state.pz, state.layer);
+  return sampleFloorY(level, state.px, state.pz, state.layer, currentFootY);
 }
 
 function updateZombies(
   rt: GameRuntime,
   dt: number,
   now: number,
-  pushXZ: (px: number, pz: number, nx: number, nz: number) => { x: number; z: number },
+  pushXZ: (
+    px: number,
+    pz: number,
+    nx: number,
+    nz: number,
+    footY?: number,
+  ) => { x: number; z: number },
 ) {
   const state = rt.state;
   for (const z of state.zombies) {
@@ -222,7 +238,7 @@ function updateZombies(
     }
     const nx = z.x + z.vx * dt;
     const nz = z.z + z.vz * dt;
-    const pushed = pushXZ(z.x, z.z, nx, nz);
+    const pushed = pushXZ(z.x, z.z, nx, nz, 0.15);
     z.x = pushed.x;
     z.z = pushed.z;
     z.frameT += dt;

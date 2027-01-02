@@ -319,7 +319,7 @@ export function createGameScene(canvas: HTMLCanvasElement): GameScene {
     const level = getActiveLevel();
     state.zombies.forEach((z, i) => {
       const zm = zombieMeshes[i]!;
-      const fy = sampleFloorY(level, z.x, z.z, 'street');
+      const fy = sampleFloorY(level, z.x, z.z, 'street', 0.15);
       zm.position.set(z.x, fy + zh * 0.5, z.z);
       zm.isVisible = onStreet && !testbox;
       if (!zm.isVisible) return;
