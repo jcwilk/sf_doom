@@ -145,3 +145,76 @@ test('pit & platform stair visibility: no sky void or black pop', async ({ page 
   expect(okTargets.has('sw_pit')).toBe(true);
   expect(okTargets.has('platform_opening')).toBe(true);
 });
+
+test('NE covered flight & junction render: treads visible, no black voids', async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 360 });
+  await page.goto('?seed=42&fasttime=0&test=1');
+  await page.waitForFunction(() => window.__sfdoom?.ready);
+
+  const report = await page.evaluate(async () => {
+    document.getElementById('click-lock-hint')?.classList.add('hidden');
+    const glCanvas = document.getElementById('game') as HTMLCanvasElement | null;
+    if (!glCanvas) return null;
+
+    const tmp = document.createElement('canvas');
+    const ctx = tmp.getContext('2d')!;
+    const nextFrames = () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      );
+    const sampleCanvas = () => {
+      const w = glCanvas.width;
+      const h = glCanvas.height;
+      if (tmp.width !== w || tmp.height !== h) {
+        tmp.width = w;
+        tmp.height = h;
+      }
+      ctx.drawImage(glCanvas, 0, 0);
+      const data = ctx.getImageData(0, 0, w, h).data;
+      return (nx: number, ny: number): [number, number, number] => {
+        const px = Math.min(w - 1, Math.max(0, Math.round(nx * (w - 1))));
+        const py = Math.min(h - 1, Math.max(0, Math.round(ny * (h - 1))));
+        const idx = (py * w + px) * 4;
+        return [data[idx]!, data[idx + 1]!, data[idx + 2]!];
+      };
+    };
+
+    const views = [
+      { name: 'ne_flight_20_3_west', x: 20.3, z: 22.5, yaw: Math.PI, layer: 'street' as const, checkSpread: true },
+      { name: 'ne_flight_16_9_west', x: 16.9, z: 22.5, yaw: Math.PI, layer: 'street' as const, checkSpread: true },
+      { name: 'ne_junction_east', x: 10.85, z: 28.32, yaw: 0, layer: 'mezz' as const, checkSpread: false },
+      { name: 'ne_bottom_stair_nw', x: 12.6, z: 25.0, yaw: (3 * Math.PI) / 4, layer: 'mezz' as const, checkSpread: false },
+    ];
+
+    const results: Array<{ name: string; minSum: number; lumaSpread: number; checkSpread: boolean }> = [];
+    for (const v of views) {
+      window.__sfdoom.teleport({ x: v.x, z: v.z, yaw: v.yaw, layer: v.layer });
+      window.__sfdoom.tick(2);
+      await nextFrames();
+      const at = sampleCanvas();
+      let minSum = Infinity;
+      let minLuma = Infinity;
+      let maxLuma = -Infinity;
+      for (const nx of [0.35, 0.5, 0.65]) {
+        for (const ny of [0.58, 0.68, 0.78, 0.86]) {
+          const [r, g, b] = at(nx, ny);
+          const s = r + g + b;
+          const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+          minSum = Math.min(minSum, s);
+          minLuma = Math.min(minLuma, luma);
+          maxLuma = Math.max(maxLuma, luma);
+        }
+      }
+      results.push({ name: v.name, minSum, lumaSpread: maxLuma - minLuma, checkSpread: v.checkSpread });
+    }
+    return results;
+  });
+
+  expect(report, 'canvas probe failed').not.toBeNull();
+  for (const r of report!) {
+    expect(r.minSum, `${r.name} showed black void pixel`).toBeGreaterThan(80);
+    if (r.checkSpread) {
+      expect(r.lumaSpread, `${r.name} showed flat uniform wall instead of treads`).toBeGreaterThan(15);
+    }
+  }
+});
