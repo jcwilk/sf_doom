@@ -354,7 +354,7 @@ export function installSfDoomHarness(
         scale,
         fillRatio,
         overflowsViewport: overflows,
-        gameHidden: gameStyle ? gameStyle.opacity === '0' : false,
+        gameHidden: gameStyle ? gameStyle.visibility === 'hidden' : false,
         startHidden: hintEl?.classList.contains('hidden') ?? false,
         statusBarSample: sample,
       };

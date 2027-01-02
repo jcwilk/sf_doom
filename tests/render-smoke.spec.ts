@@ -8,6 +8,13 @@ test('render smoke: plaza boot screenshot', async ({ page }) => {
   await page.goto('?seed=42&fasttime=1');
   await page.waitForFunction(() => window.__sfdoom?.ready);
   await page.waitForTimeout(400);
+  const hudLuma = await page.evaluate(() => {
+    const hud = document.getElementById('hud') as HTMLCanvasElement;
+    const ctx = hud.getContext('2d', { willReadFrequently: true })!;
+    const d = ctx.getImageData(320, 200, 1, 1).data;
+    return d[0]! + d[1]! + d[2]!;
+  });
+  expect(hudLuma, 'HUD view pixel stayed black').toBeGreaterThan(80);
   fs.mkdirSync(outDir, { recursive: true });
   const file = path.join(outDir, 'render-smoke.png');
   await page.screenshot({ path: file });

@@ -8,9 +8,9 @@ import { SimHost } from './sim/host.ts';
 import { SIM_DT } from './sim/constants.ts';
 import { drawDebugOverlays, parseDebugFlags } from './debug/overlays.ts';
 import type { AreaName } from './events/catalog.ts';
+import { emit } from './game/events.ts';
 
 let gamePalette = buildPalette256();
-let quantizedView: HTMLCanvasElement | null = null;
 
 const params = new URLSearchParams(location.search);
 const fastTime = params.has('fasttime') || params.has('fastTime');
@@ -24,20 +24,83 @@ const gameCanvas = document.getElementById('game') as HTMLCanvasElement;
 const hudCanvas = document.getElementById('hud') as HTMLCanvasElement;
 const frame = document.getElementById('game-frame') as HTMLDivElement;
 const hint = document.getElementById('click-lock-hint') as HTMLDivElement;
+const gfxError = document.getElementById('gfx-error') as HTMLDivElement;
+const gfxErrorDetail = document.getElementById('gfx-error-detail') as HTMLElement;
 
 gameCanvas.width = VIEW_W;
 gameCanvas.height = VIEW_H;
 setupHudCanvas(hudCanvas);
 loadHudSprites();
 
-const gs = createGameScene(gameCanvas);
-const hctx = hudCanvas.getContext('2d', { alpha: false })!;
+function showGraphicsError(message: string) {
+  gfxErrorDetail.textContent = message;
+  gfxError.classList.remove('hidden');
+  hint.classList.add('hidden');
+}
+
+let gs: ReturnType<typeof createGameScene>;
+try {
+  gs = createGameScene(gameCanvas);
+} catch (err) {
+  const msg = err instanceof Error ? err.message : String(err);
+  showGraphicsError(msg);
+  throw err;
+}
+
+const hud2d = hudCanvas.getContext('2d', { alpha: false });
+if (!hud2d) {
+  showGraphicsError('2D canvas unavailable');
+  throw new Error('2D canvas unavailable');
+}
+const hctx: CanvasRenderingContext2D = hud2d;
 hctx.imageSmoothingEnabled = false;
 
 const host = new SimHost({ seed: bootSeed, fastTime });
 if (bootArea) host.teleportAreaOrPos(bootArea as AreaName);
 if (bootTime) host.setTimeOfDay(Number(bootTime));
 gs.syncFromState(host.rt.state);
+
+let blitWorldAfterRender = false;
+let blackFrameChecksLeft = 90;
+let blackFrameWarned = false;
+
+function blitWorldToHud() {
+  if (!host.rt.state.transitMapOpen) {
+    hctx.drawImage(gameCanvas, 0, 0, VIEW_W, VIEW_H);
+  }
+}
+
+// scene.render() does not fire engine.onEndFrameObservable; blit in the same GL frame as Babylon presents.
+gs.scene.onAfterRenderObservable.add(() => {
+  if (!blitWorldAfterRender) return;
+  blitWorldAfterRender = false;
+  blitWorldToHud();
+});
+
+gameCanvas.addEventListener(
+  'webglcontextlost',
+  (e) => {
+    e.preventDefault();
+    showGraphicsError('WebGL context lost — attempting recovery…');
+    emit({
+      type: 'warning',
+      code: 'webgl_context_lost',
+      message: 'WebGL context lost',
+      tick: host.clock.tick,
+      ts: Date.now(),
+    });
+  },
+  false,
+);
+gameCanvas.addEventListener(
+  'webglcontextrestored',
+  () => {
+    gfxError.classList.add('hidden');
+    resize();
+    emit({ type: 'hud_message', text: 'Graphics restored', tick: host.clock.tick, ts: Date.now() });
+  },
+  false,
+);
 
 let pointerLocked = false;
 let lastT = performance.now();
@@ -144,19 +207,38 @@ function clamp(v: number, lo: number, hi: number) {
   return Math.max(lo, Math.min(hi, v));
 }
 
+function checkDisplayedFrameNotBlack() {
+  if (blackFrameWarned || blackFrameChecksLeft <= 0 || host.rt.state.transitMapOpen) return;
+  blackFrameChecksLeft--;
+  if (blackFrameChecksLeft > 0) return;
+  const d = hctx.getImageData(VIEW_W >> 1, VIEW_H >> 1, 8, 8).data;
+  let sum = 0;
+  for (let i = 0; i < d.length; i += 4) sum += d[i]! + d[i + 1]! + d[i + 2]!;
+  if (sum < 48) {
+    blackFrameWarned = true;
+    const msg = 'Displayed frame stayed black after load (WebGL→HUD blit may have failed)';
+    emit({
+      type: 'warning',
+      code: 'display_black_frame',
+      message: msg,
+      tick: host.clock.tick,
+      ts: Date.now(),
+    });
+    showGraphicsError(msg);
+  }
+}
+
 export function renderAndPaint() {
   gs.drawCounter.resetFrame();
   gs.syncFromState(host.rt.state);
+  blitWorldAfterRender = true;
   gs.scene.render();
-  quantizedView = gameCanvas;
   paintFrame();
 }
 
 function paintFrame() {
   const state = host.rt.state;
-  if (!state.transitMapOpen && quantizedView) {
-    hctx.drawImage(quantizedView, 0, 0, VIEW_W, VIEW_H);
-  } else {
+  if (state.transitMapOpen) {
     hctx.fillStyle = '#000';
     hctx.fillRect(0, 0, VIEW_W, VIEW_H);
   }
@@ -166,6 +248,7 @@ function paintFrame() {
     simTick: host.clock.tick,
     fpsValue: fpsSmoothed,
   });
+  checkDisplayedFrameNotBlack();
 }
 
 let autoLoop = true;

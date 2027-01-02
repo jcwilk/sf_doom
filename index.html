@@ -29,12 +29,13 @@
       }
       #game {
         position: absolute;
-        width: 1px;
-        height: 1px;
-        opacity: 0;
-        pointer-events: none;
         left: 0;
         top: 0;
+        width: 640px;
+        height: 400px;
+        /* visibility:hidden keeps a full-size compositing surface; opacity:0 + 1px breaks drawImage on hardware GPUs. */
+        visibility: hidden;
+        pointer-events: none;
       }
       #hud {
         display: block;
@@ -69,6 +70,31 @@
         font-size: clamp(9px, 2.4vw, 12px);
       }
       #click-lock-hint.hidden { display: none; }
+      #gfx-error {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0.65rem;
+        padding: 1rem;
+        background: rgba(32, 0, 0, 0.92);
+        color: #f88;
+        font-size: clamp(10px, 2.6vw, 13px);
+        text-align: center;
+        line-height: 1.4;
+        z-index: 20;
+        pointer-events: none;
+      }
+      #gfx-error.hidden { display: none; }
+      #gfx-error code {
+        display: block;
+        max-width: min(36rem, 96%);
+        color: #faa;
+        font-size: clamp(9px, 2.2vw, 11px);
+        word-break: break-word;
+      }
     </style>
   </head>
   <body>
@@ -76,6 +102,11 @@
       <div id="game-frame">
         <canvas id="game" aria-hidden="true"></canvas>
         <canvas id="hud" width="640" height="448"></canvas>
+        <div id="gfx-error" class="hidden" role="alert">
+          <strong>Graphics failed to start</strong>
+          <span>Try enabling hardware acceleration or another browser.</span>
+          <code id="gfx-error-detail"></code>
+        </div>
         <div id="click-lock-hint">
           Click to play
           <small>WASD&nbsp;move · Shift&nbsp;run · Mouse&nbsp;turn · E&nbsp;interact · M&nbsp;map · F&nbsp;photo</small>
