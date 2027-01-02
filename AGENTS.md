@@ -33,6 +33,7 @@ Current scenario set (`scenarios/registry.ts`):
 | `ne_entrance_journey` | NE descent + landing idle/turn; stays on mezz; lobby |
 | `ne_entrance_reverse` | NE mezz lobby → stair mouth → street plaza |
 | `ne_fare_bypass` | NE landing/connector south wall blocks shortcut into paid hall |
+| `ne_plaza_deck_walk` | Eastbound walk at z≈22.5 over covered NE deck stays street layer/plaza height |
 
 ## Surface materials (swappable art)
 

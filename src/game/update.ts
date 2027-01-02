@@ -14,7 +14,11 @@ import type { GameRuntime } from './runtime.ts';
 import { createInitialState, resetZombies, type GameState } from './state.ts';
 import { MISSION16_FARE_GATE } from '../world/level16.ts';
 import { getActiveLevel } from '../../levels/registry.ts';
-import { findPortalTransition, sampleFloorY } from '../level/query.ts';
+import {
+  findPortalTransition,
+  samplePlazaDeckY,
+  sampleTreadFloorY,
+} from '../level/query.ts';
 import type { LevelLayer } from '../level/layers.ts';
 import { periodIndex, todPeriod } from './tod.ts';
 
@@ -140,7 +144,16 @@ export function updateGame(
     }
     state.px = px;
     state.pz = pz;
-    const portal = findPortalTransition(getActiveLevel(), state.layer, state.px, state.pz);
+    const level = getActiveLevel();
+    const footY = state.py - 1.65;
+    const onPlazaDeck = isOnPlazaDeck(level, state.px, state.pz, state.layer, footY);
+    const portal = findPortalTransition(
+      level,
+      state.layer,
+      state.px,
+      state.pz,
+      onPlazaDeck,
+    );
     if (portal) {
       const fromLayer = state.layer;
       state.layer = portal.toLayer;
@@ -200,9 +213,32 @@ function checkFareGate(rt: GameRuntime) {
   }
 }
 
+function isOnPlazaDeck(
+  level: ReturnType<typeof getActiveLevel>,
+  px: number,
+  pz: number,
+  layer: LevelLayer,
+  footY: number,
+): boolean {
+  const deckLayer: LevelLayer = layer === 'mezz' ? 'street' : layer;
+  const deck = samplePlazaDeckY(level, px, pz, deckLayer);
+  if (deck === null) return false;
+  const tread = sampleTreadFloorY(level, px, pz, deckLayer);
+  if (footY >= deck - 0.25) return true;
+  return tread < deck - 0.4 && footY >= -0.05;
+}
+
 function sampleGroundY(state: GameState): number {
   const level = getActiveLevel();
-  return sampleFloorY(level, state.px, state.pz, state.layer);
+  const layer = state.layer;
+  const tread = sampleTreadFloorY(level, state.px, state.pz, layer);
+  const deck = samplePlazaDeckY(level, state.px, state.pz, layer);
+  const foot = state.py - 1.65;
+  if (deck !== null) {
+    if (foot >= deck - 0.25) return deck;
+    if (tread < deck - 0.4 && foot >= -0.05) return deck;
+  }
+  return tread;
 }
 
 function updateZombies(

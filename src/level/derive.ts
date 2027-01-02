@@ -8,7 +8,7 @@ import type {
 } from './types.ts';
 import type { SurfaceId } from '../world/materials.ts';
 import { LEVEL_LAYERS, type LevelLayer } from './layers.ts';
-import { sectorCeilY } from './query.ts';
+import { sectorCeilY, sectorWalkY } from './query.ts';
 
 const STEP_HEIGHT_MAX = 0.65;
 const MIN_HEADROOM = 1.75;
@@ -83,6 +83,12 @@ function sideFor(
   };
 }
 
+/** Collider height at a linedef: plaza deck on street, pit tread underground. */
+function sectorEdgeY(sec: LevelSectorDef): number {
+  if (!sec.sky && sec.floor < 0.1) return sec.floor;
+  return sectorWalkY(sec);
+}
+
 function computeBlocking(
   frontSec: LevelSectorDef,
   frontOv: SectorWallOverride | undefined,
@@ -96,10 +102,10 @@ function computeBlocking(
   if (!backSec) {
     return !frontOv?.openSky;
   }
-  if (Math.abs(frontSec.floor - backSec.floor) > STEP_HEIGHT_MAX) return true;
+  if (Math.abs(sectorEdgeY(frontSec) - sectorEdgeY(backSec)) > STEP_HEIGHT_MAX) return true;
   const openBot = Math.max(
-    frontSec.floor,
-    backSec.floor,
+    sectorEdgeY(frontSec),
+    sectorEdgeY(backSec),
     frontOv?.lowerTop ?? -Infinity,
     backOv?.lowerTop ?? -Infinity,
   );

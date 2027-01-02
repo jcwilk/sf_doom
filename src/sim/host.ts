@@ -1,7 +1,7 @@
 import { pushCircle } from '../world/collision.ts';
 import { ensureMission16Colliders } from '../world/level16.ts';
 import { getActiveLevel } from '../../levels/registry.ts';
-import { sampleCeilY, sampleFloorY } from '../level/query.ts';
+import { sampleCeilY, sampleTreadFloorY } from '../level/query.ts';
 import { nearestBlockingWallDistance } from '../level/raycast.ts';
 import { isLevelMeshVisible, sectorVisibilityBounds } from '../level/visibility.ts';
 import type { LevelLayer } from '../level/layers.ts';
@@ -746,7 +746,7 @@ export class SimHost {
 
   private detectStairs(after: PlayerSnap) {
     if (after.mapId !== '16th-plaza') return;
-    const fy = sampleFloorY(getActiveLevel(), after.px, after.pz, this.rt.state.layer);
+    const fy = sampleTreadFloorY(getActiveLevel(), after.px, after.pz, this.rt.state.layer);
     if (!this.pitStepEmitted && fy < -1.5 && this.lastFloorY > -1.5) {
       this.pitStepEmitted = true;
       emit(this.ev({ type: 'stairs_step', step: 1, z: after.pz }));

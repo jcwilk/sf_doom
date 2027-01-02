@@ -44,7 +44,20 @@ export function sectorsAtPoint(
   return out;
 }
 
-export function sampleFloorY(
+function sectorHasPlazaDeck(sec: LevelSectorDef): boolean {
+  if (sec.deckY === undefined) return false;
+  if (sec.deckTex !== undefined) return sec.deckY >= sec.floor - 1e-3;
+  return sec.deckY > sec.floor + 0.02;
+}
+
+/** Blocking / edge height: prefer plaza deck over pit floor when a sector has deckY. */
+export function sectorWalkY(sec: LevelSectorDef): number {
+  if (sectorHasPlazaDeck(sec)) return sec.deckY!;
+  return sec.floor;
+}
+
+/** Tread-only floor (ignores plaza roof deckY). */
+export function sampleTreadFloorY(
   level: BuiltLevel,
   px: number,
   pz: number,
@@ -63,6 +76,34 @@ export function sampleFloorY(
     best = Math.max(best, s.floor);
   }
   return best > -Infinity ? best : 0;
+}
+
+/** Plaza roof deck height when present under (px, pz); null when only pit treads. */
+export function samplePlazaDeckY(
+  level: BuiltLevel,
+  px: number,
+  pz: number,
+  layer?: LevelLayer,
+): number | null {
+  const hits = sectorsAtPoint(level, px, pz, layer);
+  let deck = -Infinity;
+  for (const si of hits) {
+    const s = level.map.sectors[si]!;
+    if (s.tag === 'void') continue;
+    if (sectorHasPlazaDeck(s)) {
+      deck = Math.max(deck, s.deckY!);
+    }
+  }
+  return deck > -Infinity ? deck : null;
+}
+
+export function sampleFloorY(
+  level: BuiltLevel,
+  px: number,
+  pz: number,
+  layer?: LevelLayer,
+): number {
+  return sampleTreadFloorY(level, px, pz, layer);
 }
 
 /** World ceiling height (meters) at (px, pz) in the active layer. Returns Infinity for open-sky sectors. */
@@ -88,10 +129,17 @@ export function findPortalTransition(
   currentLayer: LevelLayer,
   px: number,
   pz: number,
+  onPlazaDeck?: boolean,
 ): LevelPortal | null {
   for (const p of level.map.portals ?? []) {
     if (p.fromLayer !== currentLayer) continue;
     if (px >= p.minX && px <= p.maxX && pz >= p.minZ && pz <= p.maxZ) {
+      if (p.fromLayer === 'street' && p.toLayer === 'mezz' && onPlazaDeck) {
+        continue;
+      }
+      if (p.fromLayer === 'mezz' && p.toLayer === 'street' && p.id === 'mezz_to_ne_pit' && onPlazaDeck) {
+        continue;
+      }
       return p;
     }
   }

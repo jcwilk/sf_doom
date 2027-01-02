@@ -137,6 +137,7 @@ function addWallQuad(
   tex: string,
   peg: PegMode,
   doubleSided = false,
+  surfaceOffset = 0,
 ) {
   const topL = Math.max(y0L, y1L);
   const topR = Math.max(y0R, y1R);
@@ -150,10 +151,16 @@ function addWallQuad(
   const nz = dx / len;
 
   // Viewer-left is (x2, z2), viewer-right is (x1, z1) when looking from inside CCW sector.
-  const lx = side.x2;
-  const lz = side.z2;
-  const rx = side.x1;
-  const rz = side.z1;
+  let lx = side.x2;
+  let lz = side.z2;
+  let rx = side.x1;
+  let rz = side.z1;
+  if (surfaceOffset > 0) {
+    lx += nx * surfaceOffset;
+    lz += nz * surfaceOffset;
+    rx += nx * surfaceOffset;
+    rz += nz * surfaceOffset;
+  }
 
   const { u0, u1, v0L, v0R, v1L, v1R } = computeWallUVs(
     tex,
@@ -481,6 +488,7 @@ function wallsOnSide(
         ov.portalTex,
         usePortalFit ? 'fit' : 'lower',
         ov.midDoubleSided ?? true,
+        ov.midOffset ?? 0,
       );
     }
   }

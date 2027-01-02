@@ -43,6 +43,8 @@ export interface SectorWallOverride {
   midY1?: number;
   /** Render 2-sided portalTex double-sided (default true for masked/sign panels). */
   midDoubleSided?: boolean;
+  /** Push portal mid-quad along the inward wall normal (meters) to avoid z-fighting. */
+  midOffset?: number;
   /** Override walkability. Default: true for 1-sided walls, false for 2-sided portals within STEP_HEIGHT_MAX. */
   blocking?: boolean;
   /**
