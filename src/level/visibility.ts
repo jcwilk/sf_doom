@@ -46,14 +46,18 @@ export function isLevelMeshVisible(
     }
     if (
       meshLayer === 'mezz' &&
-      viewer.px >= 18 &&
+      viewer.px >= 12 &&
       viewer.px <= 38 &&
-      viewer.pz >= 17 &&
-      viewer.pz <= 30
+      viewer.pz >= 17.5 &&
+      viewer.pz <= 27.5
     ) {
       const cx = meta?.centerX ?? 0;
       const cz = meta?.centerZ ?? 0;
-      return cx >= 11.8 && cx <= 14.8 && cz >= 19 && cz <= 27.5;
+      // Show NE landing/north corridor (cz >= 17.5) plus paid concourse west of spine (cx <= 14.2) while in covered flight;
+      // exclude mezz_ne_spine (x=14.5..18.5, cz=7.35) so its -3.2m ceiling never pokes into the covered stairs above.
+      if (cz >= 17.5 && cz <= 31.0) return cx >= 6.5 && cx <= 18.8;
+      if (viewer.px <= 23.5 && cz >= -2.5 && cz < 17.5) return cx >= -14.5 && cx <= 14.2;
+      return false;
     }
     return false;
   }
@@ -73,12 +77,14 @@ export function isLevelMeshVisible(
     if (
       meshLayer === 'street' &&
       viewer.px >= 6 &&
-      viewer.px <= 20 &&
+      viewer.px < 14.5 &&
       viewer.pz >= 17.5 &&
-      viewer.pz <= 28 &&
-      (meta?.centerY ?? 0) < -1.0 &&
-      (meta?.centerX ?? 0) <= 21 &&
-      (meta?.centerZ ?? 0) >= 17.5
+      viewer.pz <= 27.2 &&
+      (meta?.centerY ?? 0) < 0.05 &&
+      (meta?.centerX ?? 0) >= 12.0 &&
+      (meta?.centerX ?? 0) <= 34.0 &&
+      (meta?.centerZ ?? 0) >= 17.8 &&
+      (meta?.centerZ ?? 0) <= 27.0
     ) {
       return true;
     }
@@ -119,7 +125,7 @@ export function isLevelPropVisible(
   if (
     viewer.layer === 'street' &&
     propLayer === 'mezz' &&
-    viewer.px >= 18 &&
+    viewer.px >= 12 &&
     viewer.px <= 38 &&
     viewer.pz >= 17 &&
     viewer.pz <= 30

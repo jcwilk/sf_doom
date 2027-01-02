@@ -93,6 +93,8 @@ export interface LevelPortal {
   maxX: number;
   minZ: number;
   maxZ: number;
+  minY?: number;
+  maxY?: number;
 }
 
 export type ThingKind =

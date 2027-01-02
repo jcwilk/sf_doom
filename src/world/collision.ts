@@ -5,6 +5,8 @@ export interface Aabb {
   maxX: number;
   minZ: number;
   maxZ: number;
+  minY?: number;
+  maxY?: number;
 }
 
 const boxesByLayer: Record<LevelLayer, Aabb[]> = {
@@ -33,12 +35,17 @@ export function pushCircle(
   nz: number,
   radius: number,
   layer: LevelLayer = 'street',
+  footY?: number,
 ) {
   let x = nx;
   let z = nz;
   const boxes = boxesByLayer[layer];
   for (let pass = 0; pass < 2; pass++) {
     for (const b of boxes) {
+      if (footY !== undefined) {
+        if (b.maxY !== undefined && footY > b.maxY) continue;
+        if (b.minY !== undefined && footY < b.minY) continue;
+      }
       if (x + radius > b.minX && x - radius < b.maxX && z + radius > b.minZ && z - radius < b.maxZ) {
         const dx = Math.min(b.maxX - (x - radius), x + radius - b.minX);
         const dz = Math.min(b.maxZ - (z - radius), z + radius - b.minZ);

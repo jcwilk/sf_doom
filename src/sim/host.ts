@@ -67,8 +67,8 @@ export class SimHost {
     return { tick: this.clock.tick, ts: this.clock.time, ...partial } as SimEvent;
   }
 
-  private pushPlayer(px: number, pz: number, nx: number, nz: number) {
-    return pushCircle(px, pz, nx, nz, 0.35, this.rt.state.layer);
+  private pushPlayer(px: number, pz: number, nx: number, nz: number, footY?: number) {
+    return pushCircle(px, pz, nx, nz, 0.35, this.rt.state.layer, footY ?? this.rt.state.py - 1.65);
   }
 
   reset(seed = 42, fastTime = this.rt.input.fastTime) {
@@ -312,7 +312,7 @@ export class SimHost {
   }
 
   walkTo(waypointId: string) {
-    const start = closestWaypoint(this.rt.state.px, this.rt.state.pz);
+    const start = closestWaypoint(this.rt.state.px, this.rt.state.pz, this.rt.state.layer);
     this.walkPlan = { path: shortestPath(start, waypointId), index: 0 };
   }
 
@@ -452,7 +452,15 @@ export class SimHost {
   private detectNearWall() {
     const st = this.rt.state;
     if (st.mapId !== '16th-plaza' || st.trainBoarding) return;
-    const d = nearestBlockingWallDistance(getActiveLevel(), st.px, st.pz, st.angle, 0.5, st.layer);
+    const d = nearestBlockingWallDistance(
+      getActiveLevel(),
+      st.px,
+      st.pz,
+      st.angle,
+      0.5,
+      st.layer,
+      st.py - 1.65,
+    );
     if (d !== null && d < 0.5) {
       emit(
         this.ev({
@@ -478,12 +486,14 @@ export class SimHost {
     const st = this.rt.state;
     if (st.mapId !== '16th-plaza') return;
     const level = getActiveLevel();
-    const ceilHere = sampleCeilY(level, st.px, st.pz, st.layer);
+    const footY = st.py - 1.65;
+    const ceilHere = sampleCeilY(level, st.px, st.pz, st.layer, footY);
     const ceilAhead = sampleCeilY(
       level,
       st.px + Math.cos(st.angle) * 0.35,
       st.pz + Math.sin(st.angle) * 0.35,
       st.layer,
+      footY,
     );
     const ceilY = Math.min(ceilHere, ceilAhead);
     const clearance = ceilY - st.py;
@@ -746,7 +756,13 @@ export class SimHost {
 
   private detectStairs(after: PlayerSnap) {
     if (after.mapId !== '16th-plaza') return;
-    const fy = sampleFloorY(getActiveLevel(), after.px, after.pz, this.rt.state.layer);
+    const fy = sampleFloorY(
+      getActiveLevel(),
+      after.px,
+      after.pz,
+      this.rt.state.layer,
+      this.rt.state.py - 1.65,
+    );
     if (!this.pitStepEmitted && fy < -1.5 && this.lastFloorY > -1.5) {
       this.pitStepEmitted = true;
       emit(this.ev({ type: 'stairs_step', step: 1, z: after.pz }));
@@ -827,10 +843,19 @@ function snapshotPlayer(s: GameState): PlayerSnap {
   return { px: s.px, pz: s.pz, angle: s.angle, mapId: s.mapId, layer: s.layer };
 }
 
-function closestWaypoint(px: number, pz: number) {
+function waypointLayer(area: AreaName): LevelLayer {
+  if (area === 'concourse_16th') return 'mezz';
+  if (area === 'platform_16th') return 'platform';
+  if (area === 'train_car') return 'train';
+  return 'street';
+}
+
+function closestWaypoint(px: number, pz: number, layer?: LevelLayer) {
   let best = WAYPOINTS[0].id;
   let d = Infinity;
-  for (const w of WAYPOINTS) {
+  const pool = layer ? WAYPOINTS.filter((w) => waypointLayer(w.area) === layer) : WAYPOINTS;
+  const list = pool.length ? pool : WAYPOINTS;
+  for (const w of list) {
     const h = Math.hypot(w.x - px, w.z - pz);
     if (h < d) {
       d = h;

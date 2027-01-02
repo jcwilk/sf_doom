@@ -323,7 +323,7 @@ export function buildMission16World(scene: Scene): WorldRefs {
     const [defW, defH] = SPRITE_SIZES[key] ?? [1.0, 1.5];
     const w = t.w ?? defW;
     const h = t.h ?? defH;
-    const floorY = sampleFloorY(level, t.x, t.z, layer);
+    const floorY = sampleFloorY(level, t.x, t.z, layer, layer === 'street' ? 0.15 : undefined);
     const sector: SectorId =
       layer === 'platform'
         ? 'platform'

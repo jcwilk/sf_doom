@@ -89,8 +89,11 @@ export function testboxMap(): BuiltLevel {
   return buildLevel(A.build());
 }
 
+let cachedTestbox: BuiltLevel | null = null;
+
 export function getTestboxLevel(): BuiltLevel {
-  return testboxMap();
+  if (!cachedTestbox) cachedTestbox = testboxMap();
+  return cachedTestbox;
 }
 
 export const TESTBOX_CAPTURE_VIEWS = {

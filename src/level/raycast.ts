@@ -1,4 +1,5 @@
 import type { LevelLayer } from './layers.ts';
+import { lineDeckHeightBounds } from './query.ts';
 import type { BuiltLevel, DerivedLine } from './types.ts';
 import { allLines } from './types.ts';
 
@@ -30,12 +31,18 @@ export function nearestBlockingWallDistance(
   yaw: number,
   maxDist = 80,
   layer: LevelLayer = 'street',
+  footY?: number,
 ): number | null {
   const fx = Math.cos(yaw);
   const fz = Math.sin(yaw);
   let best: number | null = null;
   for (const l of level.linesByLayer[layer]) {
     if (!l.blocking) continue;
+    if (footY !== undefined) {
+      const bounds = lineDeckHeightBounds(level, l);
+      if (bounds.maxY !== undefined && footY > bounds.maxY) continue;
+      if (bounds.minY !== undefined && footY < bounds.minY) continue;
+    }
     const t = raySegHit(px, pz, fx, fz, l.x1, l.z1, l.x2, l.z2);
     if (t === null || t > maxDist) continue;
     if (best === null || t < best) best = t;
