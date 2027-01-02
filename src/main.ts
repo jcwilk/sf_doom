@@ -27,6 +27,8 @@ const hudCanvas = document.getElementById('hud') as HTMLCanvasElement;
 const frame = document.getElementById('game-frame') as HTMLDivElement;
 const hint = document.getElementById('click-lock-hint') as HTMLDivElement;
 const gfxError = document.getElementById('gfx-error') as HTMLDivElement;
+const gfxErrorTitle = document.getElementById('gfx-error-title') as HTMLElement;
+const gfxErrorHint = document.getElementById('gfx-error-hint') as HTMLElement;
 const gfxErrorDetail = document.getElementById('gfx-error-detail') as HTMLElement;
 
 gameCanvas.width = VIEW_W;
@@ -34,7 +36,28 @@ gameCanvas.height = VIEW_H;
 setupHudCanvas(hudCanvas);
 loadHudSprites();
 
-function showGraphicsError(detail: string) {
+const GFX_ERROR_COPY = {
+  init: {
+    title: "Your browser couldn't start WebGL graphics.",
+    hint: 'Try restarting the browser, enabling hardware acceleration, or checking chrome://gpu (Chromium) or your browser\'s graphics status page.',
+  },
+  context_lost: {
+    title: 'WebGL graphics were lost.',
+    hint: 'Recovery is in progress. If play does not resume, click to play again or restart the browser and check chrome://gpu.',
+  },
+} as const;
+
+function layoutFrame() {
+  applyFrameSize(frame, hudCanvas, window.innerWidth, window.innerHeight);
+}
+
+window.addEventListener('resize', layoutFrame);
+layoutFrame();
+
+function showGraphicsError(kind: keyof typeof GFX_ERROR_COPY, detail: string) {
+  layoutFrame();
+  gfxErrorTitle.textContent = GFX_ERROR_COPY[kind].title;
+  gfxErrorHint.textContent = GFX_ERROR_COPY[kind].hint;
   gfxErrorDetail.textContent = detail;
   gfxError.classList.remove('hidden');
   hint.classList.add('hidden');
@@ -47,7 +70,7 @@ function hideGraphicsError() {
 function startGame(gs: GameScene) {
   const hud2d = hudCanvas.getContext('2d', { alpha: false });
   if (!hud2d) {
-    showGraphicsError('2D canvas unavailable');
+    showGraphicsError('init', '2D canvas unavailable');
     window.__sfdoom = { ready: false } as SfDoomApi;
     return;
   }
@@ -65,7 +88,7 @@ function startGame(gs: GameScene) {
   let fpsSmoothed = 60;
 
   function resize() {
-    applyFrameSize(frame, hudCanvas, window.innerWidth, window.innerHeight);
+    layoutFrame();
     const clientW = Math.max(1, gameCanvas.clientWidth);
     const clientH = Math.max(1, gameCanvas.clientHeight);
     const scale = Math.max(clientW / VIEW_W, clientH / VIEW_H);
@@ -163,7 +186,7 @@ function startGame(gs: GameScene) {
     'webglcontextlost',
     (e) => {
       e.preventDefault();
-      showGraphicsError('WebGL context lost — attempting recovery…');
+      showGraphicsError('context_lost', 'WebGL context lost — attempting recovery…');
     },
     false,
   );
@@ -253,7 +276,7 @@ try {
 } catch (err) {
   const detail = err instanceof Error ? err.message : String(err);
   console.error('[sfdoom] graphics init failed:', detail);
-  showGraphicsError(detail);
+  showGraphicsError('init', detail);
   window.__sfdoom = { ready: false } as SfDoomApi;
 }
 
