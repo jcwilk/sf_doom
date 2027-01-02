@@ -247,8 +247,9 @@ function updateZombies(
       z.frame = (z.frame + 1) % 3;
     }
     z.bumpCooldown = Math.max(0, z.bumpCooldown - dt);
+    const playerFootY = state.py - 1.65;
     const d = Math.hypot(state.px - z.x, state.pz - z.z);
-    if (d < PLAYER_RADIUS + ZOMBIE_RADIUS && z.bumpCooldown <= 0) {
+    if (playerFootY > -1.0 && d < PLAYER_RADIUS + ZOMBIE_RADIUS && z.bumpCooldown <= 0) {
       z.bumpCooldown = 1.8;
       state.stunUntil = now + 0.35;
       const { tick, ts } = eventContext();
