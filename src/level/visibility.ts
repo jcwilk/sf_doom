@@ -46,19 +46,31 @@ export function isLevelMeshVisible(
     }
     if (
       meshLayer === 'mezz' &&
-      viewer.px >= 12 &&
+      viewer.px >= 18 &&
       viewer.px <= 38 &&
       viewer.pz >= 17 &&
       viewer.pz <= 30
     ) {
       const cx = meta?.centerX ?? 0;
       const cz = meta?.centerZ ?? 0;
-      return cx >= 11.8 && cx <= 14.8 && cz >= 19 && cz <= 27.5;
+      if (cz > 26.2) return false;
+      return cx >= 11.8 && cx <= 14.8 && cz >= 19 && cz <= 26.2;
     }
     return false;
   }
   if (viewer.layer === 'mezz') {
-    if (meshLayer === 'mezz') return true;
+    if (meshLayer === 'mezz') {
+      // Hide stair-throat BART sign panels when on the north corridor (still in sector, wrong sightline).
+      if (viewer.pz > 26.2) {
+        const cx = meta?.centerX ?? 0;
+        const cz = meta?.centerZ ?? 0;
+        const cy = meta?.centerY ?? 0;
+        if (cx >= 12.3 && cx <= 13.35 && cz >= 21 && cz <= 24.5 && cy >= -5.1 && cy <= -3.5) {
+          return false;
+        }
+      }
+      return true;
+    }
     // Keep subterranean SW tunnel steps visible when near the arrival passage so looking back shows stairs up.
     if (
       meshLayer === 'street' &&
@@ -119,10 +131,10 @@ export function isLevelPropVisible(
   if (
     viewer.layer === 'street' &&
     propLayer === 'mezz' &&
-    viewer.px >= 12 &&
+    viewer.px >= 18 &&
     viewer.px <= 38 &&
     viewer.pz >= 17 &&
-    viewer.pz <= 30
+    viewer.pz <= 26.2
   ) {
     return true;
   }

@@ -202,29 +202,24 @@ export function mission16Map(): BuiltLevel {
     const fl = -2.8 - (i / (neCovSteps - 1)) * neCovDrop;
     const isFirst = i === 0;
     const isLast = i === neCovSteps - 1;
-    A.rect(`ne_tunnel_${i}`, x0, NE_Z_WALK_S, x1, NE_Z_N, fl, -3.2, 'stairs_step_plaza', 'platform_ceiling', 'stairs', {
+    A.rect(`ne_tunnel_${i}`, x0, NE_Z_WALK_S, x1, NE_Z_N, fl, -3.2, 'stairs_step', 'platform_ceiling', 'stairs', {
       sky: false,
       layer: 'street',
-      floorRot: Math.PI / 2,
+      floorRot: 0,
       light: isLast ? 1.02 : 0.98,
       ceilSlope: neCeilSlope,
-      deckY: i >= neCovSteps - 3 ? undefined : 0.15,
-      deckTex: i >= neCovSteps - 3 ? undefined : 'plaza_paver',
+      deckY: 0.15,
+      deckTex: 'plaza_paver',
       walls: [
         { edge: 0, middleTex: 'station_wall_tile', lowerTex: 'station_wall_tile', blocking: true },
-        {
-          edge: 2,
-          middleTex: 'station_wall_tile',
-          lowerTex: isLast ? 'stairs_riser' : 'station_wall_tile',
-          blocking: true,
-        },
+        { edge: 2, middleTex: 'station_wall_tile', lowerTex: 'station_wall_tile', blocking: true },
         ...(isFirst ? [{ edge: 1, openSky: true, blocking: false }] : []),
         ...(isLast
           ? [
               {
                 edge: 3,
                 middleTex: 'station_wall_tile' as const,
-                lowerTex: 'stairs_riser' as const,
+                lowerTex: 'station_wall_tile' as const,
                 blocking: true,
               },
             ]
@@ -445,7 +440,7 @@ export function mission16Map(): BuiltLevel {
     walls: [
       { edge: 0, solidWall: true, wallTex: 'station_wall_tile', blocking: true },
       { edge: 1, openSky: true, blocking: false },
-      { edge: 2, middleTex: 'station_wall_tile' },
+      { edge: 2, middleTex: 'station_wall_tile', lowerTex: 'station_wall_tile' },
     ],
   });
   // Framed arrival portal at x=12.4–13.25 (mirrors SW mezz_sw_portal_* joining sw_tunnel open edge).
@@ -457,22 +452,31 @@ export function mission16Map(): BuiltLevel {
       { edge: 1, openSky: true, blocking: false },
     ],
   });
-  A.rect('mezz_ne_portal_c', 12.4, 21.5, 13.25, 24.5, -8, -3.2, 'platform_floor', 'platform_ceiling', 'concourse', {
+  A.rect('mezz_ne_portal_c', 12.4, 21.5, 13.25, 22.1, -8, -3.2, 'platform_floor', 'platform_ceiling', 'concourse', {
+    layer: 'mezz',
+    light: 0.98,
+    walls: [{ edge: 1, openSky: true, blocking: false }],
+  });
+  A.rect('mezz_ne_sign', 12.4, 22.1, 13.25, 23.9, -8, -3.2, 'platform_floor', 'platform_ceiling', 'concourse', {
     layer: 'mezz',
     light: 0.98,
     walls: [
       {
         edge: 3,
         portalTex: 'bart_sign',
-        midY0: -4.1,
-        midY1: -3.5,
+        midY0: -4.55,
+        midY1: -3.9,
         fit: true,
         portalFit: true,
         midDoubleSided: false,
-        openSky: true,
         blocking: false,
       },
     ],
+  });
+  A.rect('mezz_ne_portal_c2', 12.4, 23.9, 13.25, 24.5, -8, -3.2, 'platform_floor', 'platform_ceiling', 'concourse', {
+    layer: 'mezz',
+    light: 0.98,
+    walls: [{ edge: 1, openSky: true, blocking: false }],
   });
   A.rect('mezz_ne_portal_n', 12.4, 24.5, 13.25, NE_Z_N, -8, -3.2, 'platform_floor', 'platform_ceiling', 'concourse', {
     layer: 'mezz',
@@ -487,13 +491,14 @@ export function mission16Map(): BuiltLevel {
     light: 0.95,
     walls: [
       { edge: 0, solidWall: true, wallTex: 'station_wall_tile', blocking: true },
-      { edge: 2, middleTex: 'station_wall_tile' },
+      { edge: 2, middleTex: 'station_wall_tile', lowerTex: 'station_wall_tile' },
     ],
   });
   A.rect('mezz_ne_north', 6.8, 27, 18.5, 30.5, -8, -3.2, 'platform_floor', 'platform_ceiling', 'concourse', {
     layer: 'mezz',
     light: 0.94,
     walls: [
+      { edge: 0, middleTex: 'station_wall_tile', lowerTex: 'station_wall_tile' },
       { edge: 2, middleTex: 'station_wall_tile' },
       { edge: 3, middleTex: 'station_wall_tile' },
     ],
@@ -503,6 +508,7 @@ export function mission16Map(): BuiltLevel {
     light: 0.94,
     walls: [
       { edge: 1, middleTex: 'station_wall_tile' },
+      { edge: 2, middleTex: 'station_wall_tile', lowerTex: 'station_wall_tile' },
       { edge: 3, middleTex: 'station_wall_tile' },
     ],
   });

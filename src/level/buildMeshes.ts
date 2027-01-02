@@ -361,18 +361,9 @@ function wallsOnSide(
   const bCeilR = sectorCeilY(bSec, rx, rz);
 
   const floorsMatch = Math.abs(fSec.floor - bSec.floor) < 0.04;
-  const ceilsMatch =
-    Math.abs(fCeilL - bCeilL) < 0.08 &&
-    Math.abs(fCeilR - bCeilR) < 0.08 &&
-    Math.abs(fCeilL - fCeilR) < 0.08;
 
-  // Same-height partition (fare gates, room dividers) — explicit solidWall or blocking + wall tex.
-  const wantsSolid =
-    ov?.solidWall ||
-    (ov?.blocking &&
-      !ov?.portalTex &&
-      (ov.wallTex || ov.middleTex || ov.lowerTex || ov.upperTex));
-  if (!ov?.openSky && floorsMatch && wantsSolid && (ov?.solidWall || ceilsMatch)) {
+  // Same-height partition (fare gates, room dividers) — only when `solidWall: true` is set explicitly.
+  if (ov?.solidWall && !ov?.openSky && floorsMatch) {
     const tex =
       ov.wallTex ?? ov.middleTex ?? ov.lowerTex ?? ov.upperTex ?? side.middleTex;
     addWallQuad(
