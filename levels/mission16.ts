@@ -65,7 +65,7 @@ export function mission16Map(): BuiltLevel {
     layer: 'street',
     walls: [{ edge: 0, lowerTex: 'curb' }],
   });
-  A.building('nw_3000_16th', -28, 12, -12, 30, 12, 'facade_mission_c');
+  A.building('nw_3000_16th', -28, 12, -12, 30, 12, 'facade_cal_savings');
   A.building('nw_mission_2', -28, 30, -12, 43, 9.5, 'facade_mission_a');
   A.building('nw_mission_3', -28, 43, -12, 56, 8, 'facade_mission_d');
   A.building('nw_16th_2', -42, 12, -28, 24, 10.5, 'facade_mission_b');
@@ -213,7 +213,7 @@ export function mission16Map(): BuiltLevel {
         deckY: 0.15,
         deckTex: 'plaza_paver',
         walls: [
-          { edge: 0, middleTex: 'station_wall_tile', lowerTex: 'station_wall_tile', blocking: true },
+          { edge: 0, middleTex: 'bart_relief_wall', lowerTex: 'bart_relief_wall', blocking: true },
           { edge: 3, openSky: true, blocking: false },
         ],
       });
@@ -248,7 +248,7 @@ export function mission16Map(): BuiltLevel {
         deckY: 0.15,
         deckTex: 'plaza_paver',
         walls: [
-          { edge: 2, middleTex: 'station_wall_tile', lowerTex: 'station_wall_tile', blocking: true },
+          { edge: 2, middleTex: 'bart_relief_wall', lowerTex: 'bart_relief_wall', blocking: true },
           { edge: 3, openSky: true, blocking: false },
         ],
       });
@@ -263,23 +263,23 @@ export function mission16Map(): BuiltLevel {
       deckY: 0.15,
       deckTex: 'plaza_paver',
       walls: [
-        { edge: 0, middleTex: 'station_wall_tile', lowerTex: 'station_wall_tile', blocking: true },
-        { edge: 2, middleTex: 'station_wall_tile', lowerTex: 'station_wall_tile', blocking: true },
+        { edge: 0, middleTex: 'bart_relief_wall', lowerTex: 'bart_relief_wall', blocking: true },
+        { edge: 2, middleTex: 'bart_relief_wall', lowerTex: 'bart_relief_wall', blocking: true },
         ...(isFirst ? [{ edge: 1, openSky: true, blocking: false }] : []),
       ],
     });
   }
-  A.building('ne_street_elev', 10.7, 30.4, 13.9, 33.2, 4.2, 'facade_mission_b', {
+  A.building('ne_street_elev', 10.7, 30.4, 13.9, 33.2, 4.2, 'elevator_pavilion', {
     walls: [
-      { edge: 0, lowerTex: 'station_wall_tile' },
-      { edge: 1, lowerTex: 'station_wall_tile' },
-      { edge: 2, lowerTex: 'station_wall_tile' },
-      { edge: 3, lowerTex: 'station_wall_tile' },
+      { edge: 0, lowerTex: 'elevator_pavilion' },
+      { edge: 1, lowerTex: 'elevator_pavilion' },
+      { edge: 2, lowerTex: 'elevator_pavilion' },
+      { edge: 3, lowerTex: 'elevator_pavilion' },
     ],
   });
 
   // NE Building Street Walls
-  A.building('ne_walgreens', 12, 38, 40, 56, 8, 'facade_mission_a');
+  A.building('ne_walgreens', 12, 38, 40, 56, 8, 'facade_walgreens');
   A.building('ne_east_block', 40, 12, 56, 38, 10, 'facade_mission_b');
 
   // --- SE Corner sidewalks + building street walls ---
@@ -388,15 +388,15 @@ export function mission16Map(): BuiltLevel {
       deckY: 0.15,
       deckTex: 'plaza_paver',
       walls: [
-        { edge: 0, middleTex: 'station_wall_tile', lowerTex: 'station_wall_tile', blocking: true },
-        { edge: 2, middleTex: 'station_wall_tile', lowerTex: 'station_wall_tile', blocking: true },
+        { edge: 0, middleTex: 'bart_relief_wall', lowerTex: 'bart_relief_wall', blocking: true },
+        { edge: 2, middleTex: 'bart_relief_wall', lowerTex: 'bart_relief_wall', blocking: true },
         ...(isLast ? [{ edge: 1, openSky: true, blocking: false }] : []),
       ],
     });
   }
 
   // SW Building Street Walls (Wells Fargo west, Mission south blocks)
-  A.building('sw_wells_fargo', -56, -42, -42, -12, 7, 'facade_mission_a');
+  A.building('sw_wells_fargo', -56, -42, -42, -12, 7, 'facade_wells_fargo');
   A.building('sw_south_1', -42, -56, -26, -42, 8, 'facade_mission_d');
   A.building('sw_south_2', -26, -56, -12, -42, 11, 'facade_mission_b');
 
@@ -616,10 +616,10 @@ export function mission16Map(): BuiltLevel {
     layer: 'mezz',
     light: 0.96,
     walls: [
-      { edge: 0, lowerTex: 'station_wall_tile', blocking: true },
-      { edge: 1, lowerTex: 'station_wall_tile', blocking: true },
-      { edge: 2, lowerTex: 'station_wall_tile', blocking: true },
-      { edge: 3, lowerTex: 'station_wall_tile', blocking: true },
+      { edge: 0, lowerTex: 'agent_booth', fit: true, blocking: true },
+      { edge: 1, lowerTex: 'concrete_station', blocking: true },
+      { edge: 2, lowerTex: 'agent_booth', fit: true, blocking: true },
+      { edge: 3, lowerTex: 'concrete_station', blocking: true },
     ],
   });
   A.rect('mezz_fg_east_side', 9.4, -11.5, 14, -10.0, -8, -4.3, 'platform_floor', 'platform_ceiling', 'concourse', {

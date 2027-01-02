@@ -10,10 +10,30 @@ export interface MeshMergeStats {
 }
 
 function portalBucket(meta: LevelMeshMeta): string {
-  if (meta.layer !== 'platform') return 'na';
-  const isSouthStairCore =
-    meta.minZ >= -2.05 && meta.maxZ <= 5.05 && meta.minX >= -1.85 && meta.maxX <= 1.85;
-  return isSouthStairCore ? 'stair_core' : 'open';
+  if (meta.layer === 'platform') {
+    const isSouthStairCore =
+      meta.minZ >= -2.05 && meta.maxZ <= 5.05 && meta.minX >= -1.85 && meta.maxX <= 1.85;
+    return isSouthStairCore ? 'stair_core' : 'open';
+  }
+  if (meta.layer === 'street') {
+    if (meta.centerY < 0.05 && meta.centerX >= 11.8 && meta.centerX <= 34.0 && meta.centerZ >= 17.8 && meta.centerZ <= 27.0) {
+      return 'ne_stairs';
+    }
+    if (meta.centerY < -1.0 && meta.centerX < -14 && meta.centerZ < -22) {
+      return 'sw_stairs';
+    }
+    return 'street_main';
+  }
+  if (meta.layer === 'mezz') {
+    if (meta.centerZ >= 17.5 && meta.centerZ <= 31.0 && meta.centerX >= 6.5 && meta.centerX <= 18.8) {
+      return 'mezz_ne_north';
+    }
+    if (meta.centerZ >= -2.5 && meta.centerZ < 17.5) {
+      return meta.centerX <= 14.2 ? 'mezz_west_hall' : 'mezz_ne_spine';
+    }
+    return 'mezz_south';
+  }
+  return 'na';
 }
 
 function unionMeta(meshes: Mesh[]): LevelMeshMeta {
