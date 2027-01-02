@@ -439,9 +439,8 @@ export function mission16Map(): BuiltLevel {
     walls: [
       {
         edge: 0,
-        middleTex: 'station_wall_tile',
-        lowerTex: 'station_wall_tile',
-        upperTex: 'station_wall_tile',
+        wallTex: 'station_wall_tile',
+        solidWall: true,
         blocking: true,
       },
       { edge: 1, openSky: true, blocking: false },
@@ -486,9 +485,8 @@ export function mission16Map(): BuiltLevel {
     walls: [
       {
         edge: 0,
-        middleTex: 'station_wall_tile',
-        lowerTex: 'station_wall_tile',
-        upperTex: 'station_wall_tile',
+        wallTex: 'station_wall_tile',
+        solidWall: true,
         blocking: true,
       },
       { edge: 2, middleTex: 'station_wall_tile' },

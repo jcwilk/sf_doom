@@ -360,6 +360,28 @@ function wallsOnSide(
   const bCeilL = sectorCeilY(bSec, lx, lz);
   const bCeilR = sectorCeilY(bSec, rx, rz);
 
+  const floorsMatch = Math.abs(fSec.floor - bSec.floor) < 0.04;
+
+  // Same-height partition — explicit `solidWall` only (NE unpaid fare bypass barriers).
+  if (ov?.solidWall && !ov?.openSky && floorsMatch) {
+    const tex =
+      ov.wallTex ?? ov.middleTex ?? ov.lowerTex ?? ov.upperTex ?? side.middleTex;
+    addWallQuad(
+      scene,
+      lit,
+      `ws_${tag}`,
+      side,
+      fSec,
+      fSec.floor,
+      fSec.floor,
+      fCeilL,
+      fCeilR,
+      tex,
+      ov.fit ? 'fit' : 'middle',
+      ov.solidDoubleSided ?? true,
+    );
+  }
+
   // Lower wall facing INTO fSec:
   // Either explicit window sill (`lowerTop`) or a step/building rising on the neighbor side (`bSec.floor > fSec.floor`).
   // An explicit `openSky: true` on a 2-sided edge marks an open layer-portal seam (suppresses step closure wall).

@@ -45,6 +45,12 @@ export interface SectorWallOverride {
   midDoubleSided?: boolean;
   /** Override walkability. Default: true for 1-sided walls, false for 2-sided portals within STEP_HEIGHT_MAX. */
   blocking?: boolean;
+  /** Full floor-to-ceiling quad on a coplanar 2-sided partition (fare barriers, room dividers). */
+  solidWall?: boolean;
+  /** Texture for `solidWall` (defaults to middleTex, then lowerTex). */
+  wallTex?: SurfaceId;
+  /** Double-sided rendering for `solidWall` (default true). */
+  solidDoubleSided?: boolean;
   /** Suppress wall quad on a 1-sided outer sky edge (world horizon). */
   openSky?: boolean;
 }
