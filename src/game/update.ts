@@ -142,7 +142,19 @@ export function updateGame(
     state.pz = pz;
     const portal = findPortalTransition(getActiveLevel(), state.layer, state.px, state.pz);
     if (portal) {
+      const fromLayer = state.layer;
       state.layer = portal.toLayer;
+      const { tick, ts } = eventContext();
+      emit({
+        type: 'portal_crossed',
+        tick,
+        ts,
+        portalId: portal.id,
+        fromLayer,
+        toLayer: portal.toLayer,
+        x: Number(state.px.toFixed(2)),
+        z: Number(state.pz.toFixed(2)),
+      });
     }
     state.py = footElevation(state) + 1.65;
     if (state.layer === 'street') {

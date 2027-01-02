@@ -44,6 +44,17 @@ export function isLevelMeshVisible(
     ) {
       return true;
     }
+    if (
+      meshLayer === 'mezz' &&
+      viewer.px >= 18 &&
+      viewer.px <= 38 &&
+      viewer.pz >= 17 &&
+      viewer.pz <= 30
+    ) {
+      const cx = meta?.centerX ?? 0;
+      const cz = meta?.centerZ ?? 0;
+      return cx >= 11.8 && cx <= 14.8 && cz >= 19 && cz <= 27.5;
+    }
     return false;
   }
   if (viewer.layer === 'mezz') {
@@ -56,6 +67,18 @@ export function isLevelMeshVisible(
       (meta?.centerY ?? 0) < -1.0 &&
       (meta?.centerX ?? 0) < -14 &&
       (meta?.centerZ ?? 0) < -22
+    ) {
+      return true;
+    }
+    if (
+      meshLayer === 'street' &&
+      viewer.px >= 6 &&
+      viewer.px <= 20 &&
+      viewer.pz >= 17.5 &&
+      viewer.pz <= 28 &&
+      (meta?.centerY ?? 0) < -1.0 &&
+      (meta?.centerX ?? 0) <= 21 &&
+      (meta?.centerZ ?? 0) >= 17.5
     ) {
       return true;
     }
@@ -90,6 +113,16 @@ export function isLevelPropVisible(
     viewer.px <= -8 &&
     viewer.pz >= -44 &&
     viewer.pz <= -8
+  ) {
+    return true;
+  }
+  if (
+    viewer.layer === 'street' &&
+    propLayer === 'mezz' &&
+    viewer.px >= 18 &&
+    viewer.px <= 38 &&
+    viewer.pz >= 17 &&
+    viewer.pz <= 30
   ) {
     return true;
   }

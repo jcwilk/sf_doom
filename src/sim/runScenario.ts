@@ -38,6 +38,13 @@ export function runScenarioHeadless(def: ScenarioDef): ScenarioResult {
     def.expectEvents?.filter((t) => !types.includes(t)) ?? [];
   const forbiddenSeen =
     def.forbidEvents?.filter((t) => types.includes(t)) ?? [];
+  if (def.forbidErrorCodes?.length) {
+    for (const e of events) {
+      if (e.type === 'error' && def.forbidErrorCodes.includes(e.code)) {
+        errors.push(`forbidden error code: ${e.code}`);
+      }
+    }
+  }
 
   const stairEvents = events.filter(
     (e): e is Extract<(typeof events)[number], { type: 'stair_clearance' }> =>
@@ -71,6 +78,46 @@ export function runScenarioHeadless(def: ScenarioDef): ScenarioResult {
       if (!visibilityOk?.includes(reqTarget)) {
         errors.push(`missing visibility_ok event for ${reqTarget}`);
       }
+    }
+  }
+
+  if (def.forbidPortalAfter) {
+    let sawAfter = false;
+    for (const e of events) {
+      if (e.type !== 'portal_crossed') continue;
+      if (e.portalId === def.forbidPortalAfter.afterPortalId) sawAfter = true;
+      if (sawAfter && e.portalId === def.forbidPortalAfter.forbidPortalId) {
+        errors.push(
+          `forbidden portal ${def.forbidPortalAfter.forbidPortalId} after ${def.forbidPortalAfter.afterPortalId}`,
+        );
+        break;
+      }
+    }
+  }
+
+  if (def.expectFinal) {
+    const st = host.getState();
+    const ex = def.expectFinal;
+    if (ex.layer && st.layer !== ex.layer) {
+      errors.push(`final layer ${st.layer} !== ${ex.layer}`);
+    }
+    if (ex.minPy !== undefined && st.py < ex.minPy) {
+      errors.push(`final py ${st.py.toFixed(2)} < ${ex.minPy}`);
+    }
+    if (ex.maxPy !== undefined && st.py > ex.maxPy) {
+      errors.push(`final py ${st.py.toFixed(2)} > ${ex.maxPy}`);
+    }
+    if (ex.minPx !== undefined && st.px < ex.minPx) {
+      errors.push(`final px ${st.px.toFixed(2)} < ${ex.minPx}`);
+    }
+    if (ex.maxPx !== undefined && st.px > ex.maxPx) {
+      errors.push(`final px ${st.px.toFixed(2)} > ${ex.maxPx}`);
+    }
+    if (ex.minPz !== undefined && st.pz < ex.minPz) {
+      errors.push(`final pz ${st.pz.toFixed(2)} < ${ex.minPz}`);
+    }
+    if (ex.maxPz !== undefined && st.pz > ex.maxPz) {
+      errors.push(`final pz ${st.pz.toFixed(2)} > ${ex.maxPz}`);
     }
   }
 

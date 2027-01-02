@@ -30,6 +30,9 @@ Current scenario set (`scenarios/registry.ts`):
 | `zombie_encounter` | Plaza zombie hazard / stun |
 | `nav_spine_integrity` | Waypoint spine never leaves nav volume (`forbidEvents: ['error']`) |
 | `map_and_sky` | Transit map overlay + time-of-day lighting buckets |
+| `ne_entrance_journey` | NE descent + landing idle/turn; stays on mezz; lobby |
+| `ne_entrance_reverse` | NE mezz lobby → stair mouth → street plaza |
+| `ne_fare_bypass` | NE landing/connector south wall blocks shortcut into paid hall |
 
 ## Surface materials (swappable art)
 

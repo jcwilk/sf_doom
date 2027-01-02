@@ -89,6 +89,17 @@ export function executeScenarioStep(
       ticksRun.n = host.clock.tick;
       break;
     }
+    case 'requireLayer': {
+      for (let i = 0; i < step.ticks && host.getState().tick < maxTicks; i++) {
+        host.tickOnce();
+        onTick?.();
+        ticksRun.n++;
+        if (host.rt.state.layer !== step.layer) {
+          return `requireLayer: expected ${step.layer} at tick ${host.getState().tick}, got ${host.rt.state.layer}`;
+        }
+      }
+      break;
+    }
     default:
       break;
   }

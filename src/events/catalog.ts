@@ -30,6 +30,14 @@ export type SimEvent =
   | (SimEventBase & { type: 'map_closed' })
   | (SimEventBase & { type: 'time_of_day_changed'; period: string })
   | (SimEventBase & { type: 'fare_gate_passed' })
+  | (SimEventBase & {
+      type: 'portal_crossed';
+      portalId: string;
+      fromLayer: string;
+      toLayer: string;
+      x: number;
+      z: number;
+    })
   | (SimEventBase & { type: 'mission_updated'; done: boolean; phase: string })
   | (SimEventBase & { type: 'mission_started' })
   | (SimEventBase & { type: 'hud_message'; text: string })
