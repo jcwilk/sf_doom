@@ -46,7 +46,7 @@ export function isLevelMeshVisible(
     }
     if (
       meshLayer === 'mezz' &&
-      viewer.px >= 18 &&
+      viewer.px >= 12 &&
       viewer.px <= 38 &&
       viewer.pz >= 17 &&
       viewer.pz <= 30
@@ -119,7 +119,7 @@ export function isLevelPropVisible(
   if (
     viewer.layer === 'street' &&
     propLayer === 'mezz' &&
-    viewer.px >= 18 &&
+    viewer.px >= 12 &&
     viewer.px <= 38 &&
     viewer.pz >= 17 &&
     viewer.pz <= 30

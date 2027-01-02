@@ -360,6 +360,37 @@ function wallsOnSide(
   const bCeilL = sectorCeilY(bSec, lx, lz);
   const bCeilR = sectorCeilY(bSec, rx, rz);
 
+  const floorsMatch = Math.abs(fSec.floor - bSec.floor) < 0.04;
+  const ceilsMatch =
+    Math.abs(fCeilL - bCeilL) < 0.08 &&
+    Math.abs(fCeilR - bCeilR) < 0.08 &&
+    Math.abs(fCeilL - fCeilR) < 0.08;
+
+  // Same-height partition (fare gates, room dividers) — explicit solidWall or blocking + wall tex.
+  const wantsSolid =
+    ov?.solidWall ||
+    (ov?.blocking &&
+      !ov?.portalTex &&
+      (ov.wallTex || ov.middleTex || ov.lowerTex || ov.upperTex));
+  if (!ov?.openSky && floorsMatch && wantsSolid && (ov?.solidWall || ceilsMatch)) {
+    const tex =
+      ov.wallTex ?? ov.middleTex ?? ov.lowerTex ?? ov.upperTex ?? side.middleTex;
+    addWallQuad(
+      scene,
+      lit,
+      `ws_${tag}`,
+      side,
+      fSec,
+      fSec.floor,
+      fSec.floor,
+      fCeilL,
+      fCeilR,
+      tex,
+      ov.fit ? 'fit' : 'middle',
+      ov.solidDoubleSided ?? true,
+    );
+  }
+
   // Lower wall facing INTO fSec:
   // Either explicit window sill (`lowerTop`) or a step/building rising on the neighbor side (`bSec.floor > fSec.floor`).
   // An explicit `openSky: true` on a 2-sided edge marks an open layer-portal seam (suppresses step closure wall).

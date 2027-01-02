@@ -194,32 +194,38 @@ export function mission16Map(): BuiltLevel {
   });
   const neCovSteps = 10;
   const neCovW = (NE_TUNNEL_X_E - NE_TUNNEL_X_W) / neCovSteps;
+  const neCovDrop = 8 - 2.8; // last covered tread meets mezz floor at Y=-8
   const neCeilSlope = { axis: 'x' as const, c0: NE_TUNNEL_X_E, y0: -0.08, c1: NE_TUNNEL_X_W, y1: -3.2 };
   for (let i = 0; i < neCovSteps; i++) {
     const x1 = NE_TUNNEL_X_E - i * neCovW;
     const x0 = x1 - neCovW;
-    const fl = -2.8 - i * 0.52; // 10 × 0.52 m (walkable; shared sloped soffit like SW)
+    const fl = -2.8 - (i / (neCovSteps - 1)) * neCovDrop;
     const isFirst = i === 0;
     const isLast = i === neCovSteps - 1;
     A.rect(`ne_tunnel_${i}`, x0, NE_Z_WALK_S, x1, NE_Z_N, fl, -3.2, 'stairs_step_plaza', 'platform_ceiling', 'stairs', {
       sky: false,
       layer: 'street',
       floorRot: Math.PI / 2,
-      light: 0.96,
+      light: isLast ? 1.02 : 0.98,
       ceilSlope: neCeilSlope,
-      deckY: 0.15,
-      deckTex: 'plaza_paver',
+      deckY: i >= neCovSteps - 3 ? undefined : 0.15,
+      deckTex: i >= neCovSteps - 3 ? undefined : 'plaza_paver',
       walls: [
         { edge: 0, middleTex: 'station_wall_tile', lowerTex: 'station_wall_tile', blocking: true },
-        { edge: 2, middleTex: 'station_wall_tile', lowerTex: 'station_wall_tile', blocking: true },
+        {
+          edge: 2,
+          middleTex: 'station_wall_tile',
+          lowerTex: isLast ? 'stairs_riser' : 'station_wall_tile',
+          blocking: true,
+        },
         ...(isFirst ? [{ edge: 1, openSky: true, blocking: false }] : []),
         ...(isLast
           ? [
               {
                 edge: 3,
                 middleTex: 'station_wall_tile' as const,
-                lowerTex: 'station_wall_tile' as const,
-                blocking: false,
+                lowerTex: 'stairs_riser' as const,
+                blocking: true,
               },
             ]
           : []),
@@ -437,13 +443,7 @@ export function mission16Map(): BuiltLevel {
     layer: 'mezz',
     light: 0.96,
     walls: [
-      {
-        edge: 0,
-        middleTex: 'station_wall_tile',
-        lowerTex: 'station_wall_tile',
-        upperTex: 'station_wall_tile',
-        blocking: true,
-      },
+      { edge: 0, solidWall: true, wallTex: 'station_wall_tile', blocking: true },
       { edge: 1, openSky: true, blocking: false },
       { edge: 2, middleTex: 'station_wall_tile' },
     ],
@@ -453,7 +453,7 @@ export function mission16Map(): BuiltLevel {
     layer: 'mezz',
     light: 0.95,
     walls: [
-      { edge: 0, middleTex: 'station_wall_tile', lowerTex: 'station_wall_tile', blocking: true },
+      { edge: 0, solidWall: true, wallTex: 'station_wall_tile', blocking: true },
       { edge: 1, openSky: true, blocking: false },
     ],
   });
@@ -462,11 +462,13 @@ export function mission16Map(): BuiltLevel {
     light: 0.98,
     walls: [
       {
-        edge: 1,
+        edge: 3,
         portalTex: 'bart_sign',
         midY0: -4.1,
         midY1: -3.5,
         fit: true,
+        portalFit: true,
+        midDoubleSided: false,
         openSky: true,
         blocking: false,
       },
@@ -484,13 +486,7 @@ export function mission16Map(): BuiltLevel {
     layer: 'mezz',
     light: 0.95,
     walls: [
-      {
-        edge: 0,
-        middleTex: 'station_wall_tile',
-        lowerTex: 'station_wall_tile',
-        upperTex: 'station_wall_tile',
-        blocking: true,
-      },
+      { edge: 0, solidWall: true, wallTex: 'station_wall_tile', blocking: true },
       { edge: 2, middleTex: 'station_wall_tile' },
     ],
   });
@@ -682,13 +678,8 @@ export function mission16Map(): BuiltLevel {
     layer: 'mezz',
     light: 0.9,
     walls: [
-      {
-        edge: 2,
-        middleTex: 'station_wall_tile',
-        lowerTex: 'station_wall_tile',
-        upperTex: 'station_wall_tile',
-        blocking: true,
-      },
+      { edge: 2, solidWall: true, wallTex: 'station_wall_tile', blocking: true },
+      { edge: 1, solidWall: true, wallTex: 'station_wall_tile', blocking: true },
     ],
   });
 

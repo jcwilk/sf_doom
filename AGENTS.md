@@ -118,6 +118,7 @@ Levels (`levels/mission16.ts`, `levels/testbox.ts`) are authored as **Doom-style
   - **Upper walls** (emitted when `other.ceil < S.ceil` or `upperBase` is set): pegged downward from `S.ceil` (`v = 1` at ceiling). Skipped between two `sky: true` sectors (Doom sky hack), and skipped when a `sky: true` sector looks over a subterranean covered tunnel (`other.ceil <= S.floor`).
   - **1-sided walls:** drawn from `S.floor` to `S.ceil` using `middleTex` unless `openSky: true` is set (horizon edges and `A.building` outer boundaries).
   - **2-sided mid-textures (`portalTex`):** never drawn from 1-sided `middleTex`. Declare `portalTex` + `midY0`/`midY1` explicitly for railings (`railing_papel_picado`), fare gates (`fare_gate`), or hanging signs (`bart_sign`).
+  - **`solidWall` / `wallTex`:** on a 2-sided same-floor edge, emits a full floor-to-ceiling two-sided quad (fare-line tile walls, paid-hall partitions). Use when `blocking: true` alone would collide but not render.
   - **`fit: true` / `portalFit: true`:** stretches UVs `0..1` across the quad for single-panel art (`bart_entrance_mosaic`, `bart_sign`, `fare_gate`, `train_front`, `mural`). Avoid T-junctions across an edge with `fit: true` (split before the junction if you want one wide unsplit sign).
   - **`floorRot`:** optional radians to rotate horizontal floor UVs (e.g. `Math.PI / 2` for N–S road lines or E–W stair tread nosing).
 

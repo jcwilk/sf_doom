@@ -108,6 +108,7 @@ export interface SfDoomApi {
   ) => {
     visibleLitMeshes: number;
     portalMeshVisible: boolean;
+    solidWallMeshesVisible: number;
     minRgbSum: number;
     renderWidth: number;
     renderHeight: number;
@@ -400,6 +401,10 @@ export function installSfDoomHarness(
       const portalMeshVisible = gs.scene.meshes.some(
         (m) => m.name.includes('wm_') && m.isEnabled() && m.isVisible,
       );
+      let solidWallMeshesVisible = 0;
+      for (const m of gs.scene.meshes) {
+        if (m.name.startsWith('ws_') && m.isEnabled() && m.isVisible) solidWallMeshesVisible++;
+      }
       let minRgbSum = Infinity;
       if (glCanvas) {
         const tmp = document.createElement('canvas');
@@ -421,6 +426,7 @@ export function installSfDoomHarness(
       return {
         visibleLitMeshes,
         portalMeshVisible,
+        solidWallMeshesVisible,
         minRgbSum,
         renderWidth: probe.renderWidth,
         renderHeight: probe.renderHeight,

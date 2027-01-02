@@ -678,7 +678,7 @@ export class SimHost {
             'ne_tunnel_9',
             'ne_plaza_cov_s',
           ],
-          ['ne_tunnel_0', 'ne_tunnel_4', 'ne_tunnel_9'],
+          ['ne_tunnel_0', 'ne_tunnel_4'],
         );
       }
       if (boxInView(-33, -15, -33, -24, 28)) {

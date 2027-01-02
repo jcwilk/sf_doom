@@ -49,6 +49,17 @@ test('key viewpoints keep lit geometry and non-void pixels', async ({ page }) =>
         minRgb: 80,
         needPortal: false,
       },
+      {
+        name: 'ne_fare_barrier',
+        x: 10.2,
+        z: 21,
+        yaw: -Math.PI / 2,
+        layer: 'mezz' as const,
+        minLit: 12,
+        minRgb: 70,
+        needPortal: false,
+        minSolidWalls: 1,
+      },
     ];
     window.__sfdoom.teleport('train_car');
     const trainProbe = window.__sfdoom.geometryProbeAt(
@@ -87,6 +98,11 @@ test('key viewpoints keep lit geometry and non-void pixels', async ({ page }) =>
     expect(actual.minRgbSum, `${row.name} void/black`).toBeGreaterThan(exp.minRgb);
     if (exp.needPortal) {
       expect(actual.portalMeshVisible, `${row.name} portal mesh`).toBe(true);
+    }
+    if ('minSolidWalls' in exp && exp.minSolidWalls) {
+      expect(actual.solidWallMeshesVisible, `${row.name} solid fare walls`).toBeGreaterThanOrEqual(
+        exp.minSolidWalls,
+      );
     }
   }
 });

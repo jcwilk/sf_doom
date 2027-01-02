@@ -45,6 +45,15 @@ export interface SectorWallOverride {
   midDoubleSided?: boolean;
   /** Override walkability. Default: true for 1-sided walls, false for 2-sided portals within STEP_HEIGHT_MAX. */
   blocking?: boolean;
+  /**
+   * Full floor-to-ceiling two-sided wall on a 2-sided edge when both sectors share floor/ceiling
+   * (no lower/upper step closure is emitted otherwise).
+   */
+  solidWall?: boolean;
+  /** Texture for `solidWall` (defaults to middleTex, then lowerTex). */
+  wallTex?: SurfaceId;
+  /** Double-sided rendering for `solidWall` (default true). */
+  solidDoubleSided?: boolean;
   /** Suppress wall quad on a 1-sided outer sky edge (world horizon). */
   openSky?: boolean;
 }
